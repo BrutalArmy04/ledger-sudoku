@@ -1,11 +1,13 @@
 using System.Reflection;
 using LedgerSudoku.Api.Auth;
+using LedgerSudoku.Api.Games;
 using LedgerSudoku.Core.Contracts;
 using LedgerSudoku.Core.Data;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddLedgerAuthentication(builder.Configuration, builder.Environment);
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
@@ -37,6 +39,8 @@ app.MapGet("/api/health", (IHostEnvironment env) =>
         Version: version,
         Commit: commit,
         Environment: env.EnvironmentName)));
+
+app.MapGamesEndpoints();
 
 app.Run();
 
