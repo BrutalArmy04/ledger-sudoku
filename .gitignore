@@ -28,3 +28,8 @@ node_modules/
 dist/
 release/
 .claude/
+
+# .NET / Azure Functions
+bin/
+obj/
+local.settings.json
