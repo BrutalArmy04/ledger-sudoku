@@ -1,10 +1,22 @@
 using System.Reflection;
 using LedgerSudoku.Api.Auth;
 using LedgerSudoku.Core.Contracts;
+using LedgerSudoku.Core.Data;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddLedgerAuthentication(builder.Configuration, builder.Environment);
+
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException("ConnectionStrings:DefaultConnection is not configured.");
+}
+
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlServer(connectionString, sql =>
+        sql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName)));
 
 var app = builder.Build();
 
