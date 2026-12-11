@@ -1,7 +1,10 @@
 using System.Reflection;
+using LedgerSudoku.Api.Auth;
 using LedgerSudoku.Core.Contracts;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddLedgerAuthentication(builder.Configuration, builder.Environment);
 
 var app = builder.Build();
 
@@ -10,6 +13,9 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
     app.UseHttpsRedirection();
 }
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 var (version, commit) = ReadBuildMetadata();
 
