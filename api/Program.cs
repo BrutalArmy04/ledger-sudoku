@@ -40,6 +40,33 @@ app.MapGet("/api/health", (IHostEnvironment env) =>
         Commit: commit,
         Environment: env.EnvironmentName)));
 
+app.MapGet("/api/health/ready", async (AppDbContext db, CancellationToken ct) =>
+{
+    using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+    timeoutCts.CancelAfter(TimeSpan.FromSeconds(3));
+
+    try
+    {
+        db.Database.SetCommandTimeout(3);
+        await db.Database.ExecuteSqlRawAsync("SELECT 1", timeoutCts.Token);
+        return Results.Ok(new ReadinessResponse(
+            Status: "ready",
+            Checks: new Dictionary<string, string> { ["sql"] = "ok" }));
+    }
+    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+    {
+        throw;
+    }
+    catch (Exception)
+    {
+        return Results.Json(
+            new ReadinessResponse(
+                Status: "unhealthy",
+                Checks: new Dictionary<string, string> { ["sql"] = "unavailable" }),
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+});
+
 app.MapGamesEndpoints();
 
 app.Run();

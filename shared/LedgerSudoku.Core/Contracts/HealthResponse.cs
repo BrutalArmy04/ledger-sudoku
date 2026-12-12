@@ -5,3 +5,7 @@ public sealed record HealthResponse(
     string Version,
     string Commit,
     string Environment);
+
+public sealed record ReadinessResponse(
+    string Status,
+    IReadOnlyDictionary<string, string> Checks);

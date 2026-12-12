@@ -32,3 +32,11 @@ public sealed record PagedGamesResponse(
     int Total,
     int Limit,
     int Offset);
+
+public sealed record GameStatsResponse(
+    int GamesPlayed,
+    int GamesWon,
+    int CurrentStreak,
+    int BestStreak,
+    IReadOnlyDictionary<string, int> BestTimes,
+    IReadOnlyDictionary<string, int> Completions);

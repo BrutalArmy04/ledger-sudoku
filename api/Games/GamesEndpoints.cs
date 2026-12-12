@@ -2,6 +2,7 @@ using LedgerSudoku.Api.Auth;
 using LedgerSudoku.Core.Contracts;
 using LedgerSudoku.Core.Data;
 using LedgerSudoku.Core.Entities;
+using LedgerSudoku.Core.Stats;
 using Microsoft.EntityFrameworkCore;
 
 namespace LedgerSudoku.Api.Games;
@@ -20,6 +21,7 @@ public static class GamesEndpoints
 
         group.MapPost("", CreateGameAsync);
         group.MapGet("", ListGamesAsync);
+        group.MapGet("/stats", GetStatsAsync);
         group.MapGet("/{id:guid}", GetGameByIdAsync);
 
         return endpoints;
@@ -163,6 +165,30 @@ public static class GamesEndpoints
             .SingleOrDefaultAsync(ct);
 
         return game is null ? Results.NotFound() : Results.Ok(game);
+    }
+
+    private static async Task<IResult> GetStatsAsync(
+        AppDbContext db,
+        ICurrentUser currentUser,
+        CancellationToken ct)
+    {
+        var entries = await db.Games
+            .AsNoTracking()
+            .Where(g => g.UserOid == currentUser.Oid && g.DailyPuzzleId == null)
+            .OrderBy(g => g.FinishedAtUtc)
+            .ThenBy(g => g.StartedAtUtc)
+            .ThenBy(g => g.Id)
+            .Select(g => new GameStatEntry(
+                g.Id,
+                g.Difficulty,
+                g.Result,
+                g.Seconds,
+                g.StartedAtUtc,
+                g.FinishedAtUtc,
+                g.DailyPuzzleId))
+            .ToListAsync(ct);
+
+        return Results.Ok(GameStatsCalculator.Compute(entries));
     }
 
     private static async Task UpsertUserAsync(

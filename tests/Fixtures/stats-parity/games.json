@@ -1,0 +1,218 @@
+{
+  "scenarios": [
+    {
+      "name": "empty history",
+      "games": [],
+      "expected": {
+        "gamesPlayed": 0,
+        "gamesWon": 0,
+        "currentStreak": 0,
+        "bestStreak": 0,
+        "bestTimes": {},
+        "completions": {}
+      }
+    },
+    {
+      "name": "single zero-second win",
+      "games": [
+        {
+          "id": "10000000-0000-4000-8000-000000000001",
+          "difficulty": "Easy",
+          "result": "Won",
+          "startedAtUtc": "2026-12-01T10:00:00Z",
+          "finishedAtUtc": "2026-12-01T10:00:00Z",
+          "seconds": 0,
+          "mistakes": 0,
+          "hintsUsed": 0
+        }
+      ],
+      "expected": {
+        "gamesPlayed": 1,
+        "gamesWon": 1,
+        "currentStreak": 1,
+        "bestStreak": 1,
+        "bestTimes": { "Easy": 0 },
+        "completions": { "Easy": 1 }
+      }
+    },
+    {
+      "name": "abandons only",
+      "games": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "difficulty": "Easy",
+          "result": "Abandoned",
+          "startedAtUtc": "2026-12-02T09:00:00Z",
+          "finishedAtUtc": "2026-12-02T09:01:00Z",
+          "seconds": 60,
+          "mistakes": 2,
+          "hintsUsed": 0
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "difficulty": "Master",
+          "result": "Abandoned",
+          "startedAtUtc": "2026-12-02T10:00:00Z",
+          "finishedAtUtc": "2026-12-02T10:05:00Z",
+          "seconds": 300,
+          "mistakes": 4,
+          "hintsUsed": 1
+        }
+      ],
+      "expected": {
+        "gamesPlayed": 2,
+        "gamesWon": 0,
+        "currentStreak": 0,
+        "bestStreak": 0,
+        "bestTimes": {},
+        "completions": {}
+      }
+    },
+    {
+      "name": "mixed streaks, best times, and abandon-only difficulty omitted",
+      "games": [
+        {
+          "id": "30000000-0000-4000-8000-000000000001",
+          "difficulty": "Easy",
+          "result": "Won",
+          "startedAtUtc": "2026-12-03T08:00:00Z",
+          "finishedAtUtc": "2026-12-03T08:02:00Z",
+          "seconds": 120,
+          "mistakes": 0,
+          "hintsUsed": 0
+        },
+        {
+          "id": "30000000-0000-4000-8000-000000000002",
+          "difficulty": "Easy",
+          "result": "Won",
+          "startedAtUtc": "2026-12-03T08:10:00Z",
+          "finishedAtUtc": "2026-12-03T08:11:20Z",
+          "seconds": 80,
+          "mistakes": 0,
+          "hintsUsed": 0
+        },
+        {
+          "id": "30000000-0000-4000-8000-000000000003",
+          "difficulty": "Hard",
+          "result": "Abandoned",
+          "startedAtUtc": "2026-12-03T08:20:00Z",
+          "finishedAtUtc": "2026-12-03T08:20:45Z",
+          "seconds": 45,
+          "mistakes": 3,
+          "hintsUsed": 1
+        },
+        {
+          "id": "30000000-0000-4000-8000-000000000004",
+          "difficulty": "Hard",
+          "result": "Won",
+          "startedAtUtc": "2026-12-03T09:00:00Z",
+          "finishedAtUtc": "2026-12-03T09:05:00Z",
+          "seconds": 300,
+          "mistakes": 1,
+          "hintsUsed": 0
+        },
+        {
+          "id": "30000000-0000-4000-8000-000000000005",
+          "difficulty": "Easy",
+          "result": "Won",
+          "startedAtUtc": "2026-12-03T09:10:00Z",
+          "finishedAtUtc": "2026-12-03T09:11:35Z",
+          "seconds": 95,
+          "mistakes": 0,
+          "hintsUsed": 0
+        },
+        {
+          "id": "30000000-0000-4000-8000-000000000006",
+          "difficulty": "Master",
+          "result": "Won",
+          "startedAtUtc": "2026-12-03T09:20:00Z",
+          "finishedAtUtc": "2026-12-03T09:30:10Z",
+          "seconds": 610,
+          "mistakes": 2,
+          "hintsUsed": 2
+        },
+        {
+          "id": "30000000-0000-4000-8000-000000000007",
+          "difficulty": "Expert",
+          "result": "Abandoned",
+          "startedAtUtc": "2026-12-03T09:40:00Z",
+          "finishedAtUtc": "2026-12-03T09:41:30Z",
+          "seconds": 90,
+          "mistakes": 5,
+          "hintsUsed": 0
+        },
+        {
+          "id": "30000000-0000-4000-8000-000000000008",
+          "difficulty": "Medium",
+          "result": "Won",
+          "startedAtUtc": "2026-12-03T10:00:00Z",
+          "finishedAtUtc": "2026-12-03T10:03:20Z",
+          "seconds": 200,
+          "mistakes": 0,
+          "hintsUsed": 1
+        }
+      ],
+      "expected": {
+        "gamesPlayed": 8,
+        "gamesWon": 6,
+        "currentStreak": 1,
+        "bestStreak": 3,
+        "bestTimes": {
+          "Easy": 80,
+          "Medium": 200,
+          "Hard": 300,
+          "Master": 610
+        },
+        "completions": {
+          "Easy": 3,
+          "Medium": 1,
+          "Hard": 1,
+          "Master": 1
+        }
+      }
+    },
+    {
+      "name": "out-of-order submission still computes streaks by finishedAtUtc",
+      "games": [
+        {
+          "id": "40000000-0000-4000-8000-000000000003",
+          "difficulty": "Medium",
+          "result": "Abandoned",
+          "startedAtUtc": "2026-12-04T12:00:00Z",
+          "finishedAtUtc": "2026-12-04T12:02:00Z",
+          "seconds": 120,
+          "mistakes": 1,
+          "hintsUsed": 0
+        },
+        {
+          "id": "40000000-0000-4000-8000-000000000002",
+          "difficulty": "Easy",
+          "result": "Won",
+          "startedAtUtc": "2026-12-04T11:00:00Z",
+          "finishedAtUtc": "2026-12-04T11:01:30Z",
+          "seconds": 90,
+          "mistakes": 0,
+          "hintsUsed": 0
+        },
+        {
+          "id": "40000000-0000-4000-8000-000000000001",
+          "difficulty": "Easy",
+          "result": "Won",
+          "startedAtUtc": "2026-12-04T10:00:00Z",
+          "finishedAtUtc": "2026-12-04T10:02:00Z",
+          "seconds": 120,
+          "mistakes": 0,
+          "hintsUsed": 0
+        }
+      ],
+      "expected": {
+        "gamesPlayed": 3,
+        "gamesWon": 2,
+        "currentStreak": 0,
+        "bestStreak": 2,
+        "bestTimes": { "Easy": 90 },
+        "completions": { "Easy": 2 }
+      }
+    }
+  ]
+}

@@ -21,4 +21,10 @@
     <ProjectReference Include="..\shared\LedgerSudoku.Core\LedgerSudoku.Core.csproj" />
     <ProjectReference Include="..\api\LedgerSudoku.Api.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Fixtures\stats-parity\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
 </Project>
