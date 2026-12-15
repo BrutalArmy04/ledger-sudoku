@@ -8,6 +8,9 @@ public static class SqlExceptionHelper
     private const int UniqueIndexViolation = 2601;
     private const int UniqueConstraintViolation = 2627;
 
+    public static bool IsUniqueViolation(DbUpdateException ex) =>
+        ex.InnerException is SqlException { Number: UniqueConstraintViolation or UniqueIndexViolation };
+
     public static bool IsUniqueViolation<TEntity>(DbUpdateException ex, string constraintName)
         where TEntity : class
     {
