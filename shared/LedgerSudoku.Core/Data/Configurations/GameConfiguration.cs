@@ -84,6 +84,12 @@ public sealed class GameConfiguration : IEntityTypeConfiguration<Game>
             .HasConstraintName("FK_Games_Users_UserOid")
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne(g => g.DailyPuzzle)
+            .WithMany(p => p.Games)
+            .HasForeignKey(g => g.DailyPuzzleId)
+            .HasConstraintName(DailyConstants.GamesDailyPuzzleForeignKeyName)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(g => new { g.UserOid, g.FinishedAtUtc, g.Id })
             .HasDatabaseName("IX_Games_UserOid_FinishedAtUtc")
             .IsDescending(false, true, true);

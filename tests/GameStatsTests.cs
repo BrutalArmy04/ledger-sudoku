@@ -103,8 +103,33 @@ public sealed class GameStatsTests(LocalDbFixture fixture)
         // Insert daily games directly (as M4's processor will):
         // 1) a faster Hard daily win (should NOT beat the classic 300s best time or increment completions/streak)
         // 2) a later daily abandon (should NOT reset the classic streak)
+        var dailyPuzzleId1 = Guid.NewGuid();
+        var dailyPuzzleId2 = Guid.NewGuid();
         await using (var db = fixture.CreateDbContext())
         {
+            db.DailyPuzzles.AddRange(
+                new DailyPuzzle
+                {
+                    Id = dailyPuzzleId1,
+                    PuzzleDate = new DateOnly(2025, 1, 1),
+                    Difficulty = "Hard",
+                    Clues = "070015004000009010004362900300500271000000000200000300007106000013040096600050000",
+                    Solution = "972815634836479512154362987369584271781623459245791368497136825513248796628957143",
+                    ClueCount = 28,
+                    BlobArchivePath = "daily-archive/2025/01/2025-01-01.json",
+                    CreatedAtUtc = baseStart.UtcDateTime
+                },
+                new DailyPuzzle
+                {
+                    Id = dailyPuzzleId2,
+                    PuzzleDate = new DateOnly(2025, 1, 2),
+                    Difficulty = "Hard",
+                    Clues = "906000120205000097740000000001003700000010300000025800180300005000050001079800003",
+                    Solution = "936574128215638497748192536451983762827416359693725814182349675364257981579861243",
+                    ClueCount = 28,
+                    BlobArchivePath = "daily-archive/2025/01/2025-01-02.json",
+                    CreatedAtUtc = baseStart.UtcDateTime
+                });
             db.Games.AddRange(
                 new Game
                 {
@@ -117,7 +142,7 @@ public sealed class GameStatsTests(LocalDbFixture fixture)
                     Seconds = 60,
                     Mistakes = 0,
                     HintsUsed = 0,
-                    DailyPuzzleId = Guid.NewGuid(),
+                    DailyPuzzleId = dailyPuzzleId1,
                     ReceivedAtUtc = DateTime.UtcNow
                 },
                 new Game
@@ -131,7 +156,7 @@ public sealed class GameStatsTests(LocalDbFixture fixture)
                     Seconds = 45,
                     Mistakes = 1,
                     HintsUsed = 0,
-                    DailyPuzzleId = Guid.NewGuid(),
+                    DailyPuzzleId = dailyPuzzleId2,
                     ReceivedAtUtc = DateTime.UtcNow
                 });
             await db.SaveChangesAsync();

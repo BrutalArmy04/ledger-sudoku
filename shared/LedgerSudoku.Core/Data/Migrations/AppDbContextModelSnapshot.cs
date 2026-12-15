@@ -22,6 +22,149 @@ namespace LedgerSudoku.Core.Data.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("LedgerSudoku.Core.Entities.DailyAttempt", b =>
+                {
+                    b.Property<Guid>("DailyPuzzleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("UserOid")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime?>("RejectedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("StartedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("SubmittedGameId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("DailyPuzzleId", "UserOid")
+                        .HasName("PK_DailyAttempts");
+
+                    b.HasIndex("UserOid");
+
+                    b.ToTable("DailyAttempts", (string)null);
+                });
+
+            modelBuilder.Entity("LedgerSudoku.Core.Entities.DailyPuzzle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("BlobArchivePath")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<int>("ClueCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Clues")
+                        .IsRequired()
+                        .HasMaxLength(81)
+                        .IsUnicode(false)
+                        .HasColumnType("char(81)")
+                        .IsFixedLength();
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Difficulty")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<DateOnly>("PuzzleDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Solution")
+                        .IsRequired()
+                        .HasMaxLength(81)
+                        .IsUnicode(false)
+                        .HasColumnType("char(81)")
+                        .IsFixedLength();
+
+                    b.HasKey("Id")
+                        .HasName("PK_DailyPuzzles");
+
+                    b.HasIndex("PuzzleDate")
+                        .IsUnique()
+                        .HasDatabaseName("UX_DailyPuzzles_PuzzleDate");
+
+                    b.ToTable("DailyPuzzles", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DailyPuzzles_ClueCount", "[ClueCount] >= 17 AND [ClueCount] <= 81");
+
+                            t.HasCheckConstraint("CK_DailyPuzzles_Clues", "[Clues] COLLATE Latin1_General_BIN NOT LIKE '%[^0-9]%'");
+
+                            t.HasCheckConstraint("CK_DailyPuzzles_Difficulty", "[Difficulty] IN ('Easy', 'Medium', 'Hard', 'Expert', 'Master')");
+
+                            t.HasCheckConstraint("CK_DailyPuzzles_Id_NotEmpty", "[Id] <> '00000000-0000-0000-0000-000000000000'");
+
+                            t.HasCheckConstraint("CK_DailyPuzzles_Solution", "[Solution] COLLATE Latin1_General_BIN NOT LIKE '%[^1-9]%'");
+                        });
+                });
+
+            modelBuilder.Entity("LedgerSudoku.Core.Entities.DailyScore", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("ClientSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("DailyPuzzleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("GameId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("ServerElapsedSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("SubmittedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserOid")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime>("VerifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id")
+                        .HasName("PK_DailyScores");
+
+                    b.HasIndex("GameId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_DailyScores_GameId");
+
+                    b.HasIndex("UserOid");
+
+                    b.HasIndex("DailyPuzzleId", "UserOid")
+                        .IsUnique()
+                        .HasDatabaseName("UX_DailyScores_DailyPuzzleId_UserOid");
+
+                    b.HasIndex("DailyPuzzleId", "ServerElapsedSeconds", "SubmittedAtUtc")
+                        .HasDatabaseName("IX_DailyScores_Leaderboard");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("DailyPuzzleId", "ServerElapsedSeconds", "SubmittedAtUtc"), new[] { "UserOid" });
+
+                    b.ToTable("DailyScores", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DailyScores_ClientSeconds", "[ClientSeconds] >= 0 AND [ClientSeconds] <= 604800");
+
+                            t.HasCheckConstraint("CK_DailyScores_GameId_NotEmpty", "[GameId] <> '00000000-0000-0000-0000-000000000000'");
+
+                            t.HasCheckConstraint("CK_DailyScores_Id_NotEmpty", "[Id] <> '00000000-0000-0000-0000-000000000000'");
+
+                            t.HasCheckConstraint("CK_DailyScores_ServerElapsedSeconds", "[ServerElapsedSeconds] >= 0 AND [ServerElapsedSeconds] <= 86400");
+                        });
+                });
+
             modelBuilder.Entity("LedgerSudoku.Core.Entities.Game", b =>
                 {
                     b.Property<Guid>("Id")
@@ -65,6 +208,8 @@ namespace LedgerSudoku.Core.Data.Migrations
 
                     b.HasKey("Id")
                         .HasName("PK_Games");
+
+                    b.HasIndex("DailyPuzzleId");
 
                     b.HasIndex("UserOid", "FinishedAtUtc", "Id")
                         .IsDescending(false, true, true)
@@ -111,8 +256,56 @@ namespace LedgerSudoku.Core.Data.Migrations
                     b.ToTable("Users", (string)null);
                 });
 
+            modelBuilder.Entity("LedgerSudoku.Core.Entities.DailyAttempt", b =>
+                {
+                    b.HasOne("LedgerSudoku.Core.Entities.DailyPuzzle", "DailyPuzzle")
+                        .WithMany("Attempts")
+                        .HasForeignKey("DailyPuzzleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_DailyAttempts_DailyPuzzles_DailyPuzzleId");
+
+                    b.HasOne("LedgerSudoku.Core.Entities.User", "User")
+                        .WithMany("DailyAttempts")
+                        .HasForeignKey("UserOid")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_DailyAttempts_Users_UserOid");
+
+                    b.Navigation("DailyPuzzle");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("LedgerSudoku.Core.Entities.DailyScore", b =>
+                {
+                    b.HasOne("LedgerSudoku.Core.Entities.DailyPuzzle", "DailyPuzzle")
+                        .WithMany("Scores")
+                        .HasForeignKey("DailyPuzzleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_DailyScores_DailyPuzzles_DailyPuzzleId");
+
+                    b.HasOne("LedgerSudoku.Core.Entities.User", "User")
+                        .WithMany("DailyScores")
+                        .HasForeignKey("UserOid")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_DailyScores_Users_UserOid");
+
+                    b.Navigation("DailyPuzzle");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("LedgerSudoku.Core.Entities.Game", b =>
                 {
+                    b.HasOne("LedgerSudoku.Core.Entities.DailyPuzzle", "DailyPuzzle")
+                        .WithMany("Games")
+                        .HasForeignKey("DailyPuzzleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_Games_DailyPuzzles_DailyPuzzleId");
+
                     b.HasOne("LedgerSudoku.Core.Entities.User", "User")
                         .WithMany("Games")
                         .HasForeignKey("UserOid")
@@ -120,11 +313,26 @@ namespace LedgerSudoku.Core.Data.Migrations
                         .IsRequired()
                         .HasConstraintName("FK_Games_Users_UserOid");
 
+                    b.Navigation("DailyPuzzle");
+
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("LedgerSudoku.Core.Entities.DailyPuzzle", b =>
+                {
+                    b.Navigation("Attempts");
+
+                    b.Navigation("Games");
+
+                    b.Navigation("Scores");
                 });
 
             modelBuilder.Entity("LedgerSudoku.Core.Entities.User", b =>
                 {
+                    b.Navigation("DailyAttempts");
+
+                    b.Navigation("DailyScores");
+
                     b.Navigation("Games");
                 });
 #pragma warning restore 612, 618

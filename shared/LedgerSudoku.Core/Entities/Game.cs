@@ -15,4 +15,5 @@ public sealed class Game
     public DateTime ReceivedAtUtc { get; set; }
 
     public User User { get; set; } = null!;
+    public DailyPuzzle? DailyPuzzle { get; set; }
 }
