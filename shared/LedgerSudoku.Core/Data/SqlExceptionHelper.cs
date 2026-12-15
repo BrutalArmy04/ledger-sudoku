@@ -1,9 +1,9 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
-namespace LedgerSudoku.Api.Games;
+namespace LedgerSudoku.Core.Data;
 
-internal static class SqlExceptionHelper
+public static class SqlExceptionHelper
 {
     private const int UniqueIndexViolation = 2601;
     private const int UniqueConstraintViolation = 2627;

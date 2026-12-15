@@ -3,6 +3,7 @@ using LedgerSudoku.Core.Contracts;
 using LedgerSudoku.Core.Data;
 using LedgerSudoku.Core.Entities;
 using LedgerSudoku.Core.Stats;
+using LedgerSudoku.Core.Users;
 using Microsoft.EntityFrameworkCore;
 
 namespace LedgerSudoku.Api.Games;
@@ -44,7 +45,7 @@ public static class GamesEndpoints
         var startedAtUtc = request.StartedAtUtc.UtcDateTime;
         var finishedAtUtc = request.FinishedAtUtc.UtcDateTime;
 
-        await UpsertUserAsync(db, currentUser.Oid, currentUser.DisplayName, nowUtc, ct);
+        await UserUpserter.UpsertAsync(db, currentUser.Oid, currentUser.DisplayName, nowUtc, ct);
 
         var game = new Game
         {
@@ -189,54 +190,6 @@ public static class GamesEndpoints
             .ToListAsync(ct);
 
         return Results.Ok(GameStatsCalculator.Compute(entries));
-    }
-
-    private static async Task UpsertUserAsync(
-        AppDbContext db,
-        string oid,
-        string displayName,
-        DateTime nowUtc,
-        CancellationToken ct)
-    {
-        var updated = await db.Users
-            .Where(u => u.Oid == oid)
-            .ExecuteUpdateAsync(
-                setters => setters
-                    .SetProperty(u => u.DisplayName, displayName)
-                    .SetProperty(u => u.LastSeenAtUtc, nowUtc),
-                ct);
-
-        if (updated > 0)
-        {
-            return;
-        }
-
-        var user = new User
-        {
-            Oid = oid,
-            DisplayName = displayName,
-            CreatedAtUtc = nowUtc,
-            LastSeenAtUtc = nowUtc
-        };
-
-        db.Users.Add(user);
-
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateException ex) when (SqlExceptionHelper.IsUniqueViolation<User>(ex, GameConstants.UsersPrimaryKeyName))
-        {
-            db.Entry(user).State = EntityState.Detached;
-
-            await db.Users
-                .Where(u => u.Oid == oid)
-                .ExecuteUpdateAsync(
-                    setters => setters
-                        .SetProperty(u => u.DisplayName, displayName)
-                        .SetProperty(u => u.LastSeenAtUtc, nowUtc),
-                    ct);
-        }
     }
 
     private static Dictionary<string, string[]> ValidateCreateGame(CreateGameRequest request, DateTime nowUtc)
