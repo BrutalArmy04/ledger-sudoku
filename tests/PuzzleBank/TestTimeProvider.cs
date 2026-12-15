@@ -11,6 +11,8 @@ internal sealed class TestTimeProvider : TimeProvider
 
     public override DateTimeOffset GetUtcNow() => _utcNow;
 
+    public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
     public override long GetTimestamp() => _utcNow.UtcTicks;
 
     public void Advance(TimeSpan delta)
