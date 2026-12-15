@@ -92,6 +92,7 @@ app.MapGet("/api/health/ready", async (AppDbContext db, CancellationToken ct) =>
 app.MapGamesEndpoints();
 app.MapPuzzlesEndpoints();
 app.MapDailyEndpoints();
+app.MapLeaderboardEndpoints();
 
 app.Run();
 
