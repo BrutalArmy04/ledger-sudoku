@@ -2,6 +2,12 @@
   "IsEncrypted": false,
   "Values": {
     "AzureWebJobsStorage": "UseDevelopmentStorage=true",
-    "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated"
+    "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated",
+    "BlobStorage__ConnectionString": "UseDevelopmentStorage=true",
+    "PuzzleBankSchedule": "0 */30 * * * *",
+    "PuzzleBank__TargetPerDifficulty": "20",
+    "PuzzleBank__RotatePerRun": "5",
+    "PuzzleBank__MaxGenerationsPerRun": "500",
+    "PuzzleBank__CreateContainers": "true"
   }
 }
