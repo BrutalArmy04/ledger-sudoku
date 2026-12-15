@@ -1,14 +1,23 @@
 using System.Reflection;
 using LedgerSudoku.Api.Auth;
 using LedgerSudoku.Api.Games;
+using LedgerSudoku.Api.Puzzles;
 using LedgerSudoku.Core.Contracts;
 using LedgerSudoku.Core.Data;
+using LedgerSudoku.Core.PuzzleBank;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddLedgerAuthentication(builder.Configuration, builder.Environment);
+
+builder.Services.AddMemoryCache();
+builder.Services.Configure<PuzzleBankOptions>(
+    builder.Configuration.GetSection(PuzzleBankOptions.SectionName));
+builder.Services.AddSingleton(BlobServiceClientFactory.Create(builder.Configuration));
+builder.Services.AddSingleton<IPuzzleBankStore, BlobPuzzleBankStore>();
+builder.Services.AddSingleton<PuzzleBankReader>();
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 if (string.IsNullOrWhiteSpace(connectionString))
@@ -68,6 +77,7 @@ app.MapGet("/api/health/ready", async (AppDbContext db, CancellationToken ct) =>
 });
 
 app.MapGamesEndpoints();
+app.MapPuzzlesEndpoints();
 
 app.Run();
 
