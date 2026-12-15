@@ -1,8 +1,11 @@
 using System.Reflection;
 using LedgerSudoku.Api.Auth;
+using LedgerSudoku.Api.Daily;
 using LedgerSudoku.Api.Games;
+using LedgerSudoku.Api.Messaging;
 using LedgerSudoku.Api.Puzzles;
 using LedgerSudoku.Core.Contracts;
+using LedgerSudoku.Core.Daily;
 using LedgerSudoku.Core.Data;
 using LedgerSudoku.Core.PuzzleBank;
 using Microsoft.EntityFrameworkCore;
@@ -11,6 +14,10 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddLedgerAuthentication(builder.Configuration, builder.Environment);
+
+var (hmacKey, isEphemeralHmacKey) = HmacKeyResolver.Resolve(builder.Configuration, builder.Environment);
+builder.Services.AddSingleton(new HmacTokenService(hmacKey));
+builder.Services.AddLedgerMessaging(builder.Configuration, builder.Environment);
 
 builder.Services.AddMemoryCache();
 builder.Services.Configure<PuzzleBankOptions>(
@@ -30,6 +37,12 @@ builder.Services.AddDbContext<AppDbContext>(options =>
         sql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName)));
 
 var app = builder.Build();
+
+if (isEphemeralHmacKey)
+{
+    app.Logger.LogWarning(
+        "Hmac:SigningKey is not configured; generated an ephemeral key for Development. Daily tokens will reset on restart. Set a persistent key with: dotnet user-secrets set \"Hmac:SigningKey\" \"<base64-32-byte-key>\" --project api");
+}
 
 if (!app.Environment.IsDevelopment())
 {
@@ -78,6 +91,7 @@ app.MapGet("/api/health/ready", async (AppDbContext db, CancellationToken ct) =>
 
 app.MapGamesEndpoints();
 app.MapPuzzlesEndpoints();
+app.MapDailyEndpoints();
 
 app.Run();
 
