@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { cloneGrid, peers, generatePuzzle, boardIsComplete } from "./lib/sudoku.js";
 import { digitPadState } from "./lib/pad.js";
+import { getDefaultApiClient } from "./lib/apiClient.js";
+import { fetchBankPuzzle } from "./lib/puzzleSource.js";
 import { recordStart, recordWin, recordAbandon, loadStats } from "./stats.js";
 import { updateStoredStats, watchStoredStats } from "./statsStorage.js";
 import { THEME, ACCENT_PRESETS, FONT_SCALES } from "./themes.js";
@@ -155,6 +157,8 @@ function SudokuApp() {
   }, []);
 
   const timerRef = useRef(null);
+  const startRequestIdRef = useRef(0);
+  const apiClient = useMemo(() => getDefaultApiClient(), []);
 
   useEffect(() => {
     if (screen === "game" && !paused && !won) {
@@ -164,30 +168,42 @@ function SudokuApp() {
     return () => clearInterval(timerRef.current);
   }, [screen, paused, won]);
 
-  const startGame = useCallback((diff) => {
+  const applyStartedPuzzle = useCallback((p, solved, actual, diff) => {
+    setPuzzle(p);
+    setSolution(solved);
+    setGrid(cloneGrid(p));
+    setNotesGrid(Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => new Set())));
+    setSelected(null);
+    setSelectedDigit(null);
+    setMode("normal");
+    setHistory([]);
+    setMistakes(0);
+    setHintsLeft(3);
+    setSeconds(0);
+    setPaused(false);
+    setWon(false);
+    setActualDifficulty(actual);
+    setDifficulty(diff);
+    setScreen("game");
+    setLoading(false);
+  }, []);
+
+  const startGame = useCallback(async (diff) => {
     updateStats(recordAbandon); // no-op unless the current game was started and not won
+    const requestId = ++startRequestIdRef.current;
     setLoading(true);
+    const bank = await fetchBankPuzzle(apiClient, diff);
+    if (startRequestIdRef.current !== requestId) return;
+    if (bank) {
+      applyStartedPuzzle(bank.puzzle, bank.solution, bank.difficulty, diff);
+      return;
+    }
     setTimeout(() => {
+      if (startRequestIdRef.current !== requestId) return;
       const { puzzle: p, solved, difficulty: actual } = generatePuzzle(diff);
-      setPuzzle(p);
-      setSolution(solved);
-      setGrid(cloneGrid(p));
-      setNotesGrid(Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => new Set())));
-      setSelected(null);
-      setSelectedDigit(null);
-      setMode("normal");
-      setHistory([]);
-      setMistakes(0);
-      setHintsLeft(3);
-      setSeconds(0);
-      setPaused(false);
-      setWon(false);
-      setActualDifficulty(actual);
-      setDifficulty(diff);
-      setScreen("game");
-      setLoading(false);
+      applyStartedPuzzle(p, solved, actual, diff);
     }, 30);
-  }, [updateStats]);
+  }, [apiClient, applyStartedPuzzle, updateStats]);
 
   // `fromHint` marks the step a hint made, so undoing it gives the hint back.
   const pushHistory = useCallback((g, n, fromHint = false) => {
@@ -509,6 +525,8 @@ function SudokuApp() {
       onMenu={() => {
         // There is no way back into this game from the menu, so leaving
         // a started, unfinished game here abandons it.
+        startRequestIdRef.current += 1;
+        setLoading(false);
         updateStats(recordAbandon);
         setScreen("menu");
       }}
