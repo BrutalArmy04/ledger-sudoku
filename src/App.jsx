@@ -3,6 +3,20 @@ import { cloneGrid, peers, generatePuzzle, boardIsComplete } from "./lib/sudoku.
 import { digitPadState } from "./lib/pad.js";
 import { getDefaultApiClient } from "./lib/apiClient.js";
 import { fetchBankPuzzle } from "./lib/puzzleSource.js";
+import {
+  STORAGE_KEY_DEV_PERSONA,
+  isDevAuthEnabled,
+  getPersona,
+  setPersona,
+} from "./lib/devAuth.js";
+import {
+  startActiveGame,
+  updateActiveGame,
+  completeActiveGame,
+  abandonLeftoverActiveGame,
+  createSyncFlusher,
+} from "./lib/syncQueue.js";
+import DevPersonaPill from "./daily/DevPersonaPill.jsx";
 import { recordStart, recordWin, recordAbandon, loadStats } from "./stats.js";
 import { updateStoredStats, watchStoredStats } from "./statsStorage.js";
 import { THEME, ACCENT_PRESETS, FONT_SCALES } from "./themes.js";
@@ -159,6 +173,103 @@ function SudokuApp() {
   const timerRef = useRef(null);
   const startRequestIdRef = useRef(0);
   const apiClient = useMemo(() => getDefaultApiClient(), []);
+  const devAuthEnabled = useMemo(() => isDevAuthEnabled(), []);
+  const [persona, setPersonaState] = useState(() =>
+    devAuthEnabled && apiClient.isAvailable() ? getPersona(browserStorage()) : null
+  );
+  const hintsUsedRef = useRef(0);
+  const mistakesRef = useRef(0);
+  const secondsRef = useRef(0);
+  const bankPuzzleIdRef = useRef(null);
+
+  useEffect(() => {
+    secondsRef.current = seconds;
+  }, [seconds]);
+
+  const syncFlusher = useMemo(
+    () =>
+      createSyncFlusher({
+        storage: browserStorage(),
+        client: apiClient,
+        getCurrentOid: () => (devAuthEnabled ? getPersona(browserStorage())?.oid ?? null : null),
+      }),
+    [apiClient, devAuthEnabled]
+  );
+
+  useEffect(() => {
+    if (!devAuthEnabled || !apiClient.isAvailable()) return;
+    const onPersonaStorage = (e) => {
+      if (e.key !== STORAGE_KEY_DEV_PERSONA && e.key !== null) return;
+      setPersonaState(getPersona(browserStorage()));
+    };
+    window.addEventListener("storage", onPersonaStorage);
+    return () => window.removeEventListener("storage", onPersonaStorage);
+  }, [apiClient, devAuthEnabled]);
+
+  useEffect(() => {
+    if (!apiClient.isAvailable()) return;
+    abandonLeftoverActiveGame(browserStorage());
+    syncFlusher.flush();
+    const onOnline = () => {
+      syncFlusher.flush();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        updateActiveGame(browserStorage(), {
+          seconds: secondsRef.current,
+          mistakes: mistakesRef.current,
+          hintsUsed: hintsUsedRef.current,
+        });
+      }
+    };
+    window.addEventListener("online", onOnline);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [apiClient, syncFlusher]);
+
+  const handleSelectPersona = useCallback(
+    (oid) => {
+      const next = setPersona(browserStorage(), oid);
+      setPersonaState(next);
+      if (next && apiClient.isAvailable()) {
+        syncFlusher.flush();
+      }
+    },
+    [apiClient, syncFlusher]
+  );
+
+  const syncActiveProgress = useCallback(
+    (diffKey) => {
+      if (!devAuthEnabled || !apiClient.isAvailable()) return;
+      const storage = browserStorage();
+      const activePersona = getPersona(storage);
+      if (!activePersona) return;
+      startActiveGame(storage, { ownerOid: activePersona.oid, difficulty: diffKey });
+      updateActiveGame(storage, {
+        seconds: secondsRef.current,
+        mistakes: mistakesRef.current,
+        hintsUsed: hintsUsedRef.current,
+      });
+    },
+    [apiClient, devAuthEnabled]
+  );
+
+  const syncCompleteGame = useCallback(
+    (result) => {
+      if (!apiClient.isAvailable()) return;
+      const rec = completeActiveGame(browserStorage(), {
+        result,
+        seconds: secondsRef.current,
+        mistakes: mistakesRef.current,
+        hintsUsed: hintsUsedRef.current,
+      });
+      if (rec) syncFlusher.flush();
+    },
+    [apiClient, syncFlusher]
+  );
 
   useEffect(() => {
     if (screen === "game" && !paused && !won) {
@@ -168,7 +279,11 @@ function SudokuApp() {
     return () => clearInterval(timerRef.current);
   }, [screen, paused, won]);
 
-  const applyStartedPuzzle = useCallback((p, solved, actual, diff) => {
+  const applyStartedPuzzle = useCallback((p, solved, actual, diff, bankId = null) => {
+    hintsUsedRef.current = 0;
+    mistakesRef.current = 0;
+    secondsRef.current = 0;
+    bankPuzzleIdRef.current = bankId;
     setPuzzle(p);
     setSolution(solved);
     setGrid(cloneGrid(p));
@@ -190,20 +305,21 @@ function SudokuApp() {
 
   const startGame = useCallback(async (diff) => {
     updateStats(recordAbandon); // no-op unless the current game was started and not won
+    syncCompleteGame("Abandoned");
     const requestId = ++startRequestIdRef.current;
     setLoading(true);
     const bank = await fetchBankPuzzle(apiClient, diff);
     if (startRequestIdRef.current !== requestId) return;
     if (bank) {
-      applyStartedPuzzle(bank.puzzle, bank.solution, bank.difficulty, diff);
+      applyStartedPuzzle(bank.puzzle, bank.solution, bank.difficulty, diff, bank.id);
       return;
     }
     setTimeout(() => {
       if (startRequestIdRef.current !== requestId) return;
       const { puzzle: p, solved, difficulty: actual } = generatePuzzle(diff);
-      applyStartedPuzzle(p, solved, actual, diff);
+      applyStartedPuzzle(p, solved, actual, diff, null);
     }, 30);
-  }, [apiClient, applyStartedPuzzle, updateStats]);
+  }, [apiClient, applyStartedPuzzle, syncCompleteGame, updateStats]);
 
   // `fromHint` marks the step a hint made, so undoing it gives the hint back.
   const pushHistory = useCallback((g, n, fromHint = false) => {
@@ -219,7 +335,10 @@ function SudokuApp() {
     const last = history[history.length - 1];
     setGrid(last.grid);
     setNotesGrid(last.notes);
-    if (last.fromHint) setHintsLeft((h) => h + 1);
+    if (last.fromHint) {
+      hintsUsedRef.current = Math.max(0, hintsUsedRef.current - 1);
+      setHintsLeft((h) => h + 1);
+    }
     setHistory(history.slice(0, -1));
   }, [history, won, paused]);
 
@@ -235,8 +354,9 @@ function SudokuApp() {
       setWon(true);
       const diffKey = actualDifficulty || difficulty;
       updateStats((s) => recordWin(s, { difficulty: diffKey, seconds }));
+      syncCompleteGame("Won");
     },
-    [solution, actualDifficulty, difficulty, seconds, updateStats]
+    [solution, actualDifficulty, difficulty, seconds, syncCompleteGame, updateStats]
   );
 
   // Core placement logic, independent of how the cell/number were chosen.
@@ -275,6 +395,7 @@ function SudokuApp() {
 
       const correct = solution[r][c] === n;
       if (autoCheck && !correct) {
+        mistakesRef.current += 1;
         setMistakes((m) => m + 1);
         setFlashError([r, c]);
         setTimeout(() => setFlashError(null), 420);
@@ -283,10 +404,11 @@ function SudokuApp() {
       setGrid(newGrid);
       setNotesGrid(newNotes);
       updateStats(recordStart); // first answer on the board makes the game "played"
+      syncActiveProgress(actualDifficulty || difficulty);
       finishIfSolved(newGrid);
       return true;
     },
-    [grid, notesGrid, won, paused, isGiven, solution, autoCheck, pushHistory, finishIfSolved, updateStats]
+    [grid, notesGrid, won, paused, isGiven, solution, autoCheck, pushHistory, finishIfSolved, updateStats, syncActiveProgress, actualDifficulty, difficulty]
   );
 
   // Keyboard-entry path: acts on the currently selected cell, using the
@@ -386,10 +508,12 @@ function SudokuApp() {
     for (const [pr, pc] of peers(r, c)) newNotes[pr][pc].delete(solution[r][c]);
     setGrid(newGrid);
     setNotesGrid(newNotes);
+    hintsUsedRef.current += 1;
     setHintsLeft((h) => h - 1);
     updateStats(recordStart); // a hint is an answer too
+    syncActiveProgress(actualDifficulty || difficulty);
     finishIfSolved(newGrid);
-  }, [selected, grid, notesGrid, hintsLeft, won, paused, isGiven, solution, pushHistory, finishIfSolved, updateStats]);
+  }, [selected, grid, notesGrid, hintsLeft, won, paused, isGiven, solution, pushHistory, finishIfSolved, updateStats, syncActiveProgress, actualDifficulty, difficulty]);
 
   // keyboard support
   useEffect(() => {
@@ -466,6 +590,9 @@ function SudokuApp() {
           prevScreenRef.current = "menu";
           setScreen("settings");
         }}
+        showPersonaPill={devAuthEnabled && apiClient.isAvailable()}
+        persona={persona}
+        onSelectPersona={handleSelectPersona}
       />
     );
   }
@@ -528,6 +655,8 @@ function SudokuApp() {
         startRequestIdRef.current += 1;
         setLoading(false);
         updateStats(recordAbandon);
+        syncCompleteGame("Abandoned");
+        syncFlusher.flush();
         setScreen("menu");
       }}
       onNewGame={() => startGame(difficulty)}
@@ -544,7 +673,20 @@ function SudokuApp() {
    MENU SCREEN
    ============================================================ */
 
-function MenuScreen({ T, themeMode, setThemeMode, fontScale = 1, onStart, loading, stats, onStats, onSettings }) {
+function MenuScreen({
+  T,
+  themeMode,
+  setThemeMode,
+  fontScale = 1,
+  onStart,
+  loading,
+  stats,
+  onStats,
+  onSettings,
+  showPersonaPill,
+  persona,
+  onSelectPersona,
+}) {
   const [hoverDiff, setHoverDiff] = useState(null);
   const fs = (px) => Math.round(px * fontScale);
 
@@ -571,7 +713,10 @@ function MenuScreen({ T, themeMode, setThemeMode, fontScale = 1, onStart, loadin
         @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
       `}</style>
 
-      <div style={{ position: "absolute", top: 20, right: 20, display: "flex", gap: 8 }}>
+      <div style={{ position: "absolute", top: 20, right: 20, display: "flex", gap: 8, alignItems: "center" }}>
+        {showPersonaPill && (
+          <DevPersonaPill T={T} fontScale={fontScale} persona={persona} onChange={onSelectPersona} />
+        )}
         <button
           onClick={onSettings}
           aria-label="Settings"
