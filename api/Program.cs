@@ -1,5 +1,6 @@
 using System.Reflection;
 using LedgerSudoku.Api.Auth;
+using LedgerSudoku.Api.Cors;
 using LedgerSudoku.Api.Daily;
 using LedgerSudoku.Api.Games;
 using LedgerSudoku.Api.Messaging;
@@ -14,6 +15,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddLedgerAuthentication(builder.Configuration, builder.Environment);
+bool corsEnabled = builder.Services.AddLedgerCors(builder.Configuration);
 
 var (hmacKey, isEphemeralHmacKey) = HmacKeyResolver.Resolve(builder.Configuration, builder.Environment);
 builder.Services.AddSingleton(new HmacTokenService(hmacKey));
@@ -48,6 +50,11 @@ if (!app.Environment.IsDevelopment())
 {
     app.UseHsts();
     app.UseHttpsRedirection();
+}
+
+if (corsEnabled)
+{
+    app.UseCors(CorsRegistration.PolicyName);
 }
 
 app.UseAuthentication();
