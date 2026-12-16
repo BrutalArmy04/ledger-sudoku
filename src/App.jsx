@@ -20,6 +20,8 @@ import {
 import DevPersonaPill from "./daily/DevPersonaPill.jsx";
 import DailyResultOverlay from "./daily/DailyResultOverlay.jsx";
 import DailyCompletedScreen from "./daily/DailyCompletedScreen.jsx";
+import DailyCard from "./daily/DailyCard.jsx";
+import LeaderboardScreen from "./daily/LeaderboardScreen.jsx";
 import {
   computeServerElapsedSeconds,
   hasPeerConflict,
@@ -666,6 +668,15 @@ function SudokuApp() {
     [selected, grid, selectedValue, selectedDigit, autoCheck, solution, flashError]
   );
 
+  const openLeaderboard = useCallback(() => {
+    startRequestIdRef.current += 1;
+    dailyGameIdRef.current = null;
+    setLoading(false);
+    setDailySession(null);
+    setDailyOutcome(null);
+    setScreen("leaderboard");
+  }, []);
+
   if (screen === "menu") {
     return (
       <MenuScreen
@@ -684,8 +695,22 @@ function SudokuApp() {
         showPersonaPill={devAuthEnabled && apiClient.isAvailable()}
         persona={persona}
         onSelectPersona={handleSelectPersona}
+        apiClient={apiClient}
         onStartDaily={startDaily}
+        onLeaderboard={openLeaderboard}
         dailyError={dailyError}
+      />
+    );
+  }
+
+  if (screen === "leaderboard") {
+    return (
+      <LeaderboardScreen
+        T={T}
+        fontScale={fontScale}
+        apiClient={apiClient}
+        currentDisplayName={persona?.displayName ?? null}
+        onBack={() => setScreen("menu")}
       />
     );
   }
@@ -715,6 +740,7 @@ function SudokuApp() {
         fontScale={fontScale}
         date={dailySession.date}
         difficulty={dailySession.difficulty}
+        onLeaderboard={openLeaderboard}
         onMenu={() => {
           startRequestIdRef.current += 1;
           dailyGameIdRef.current = null;
@@ -763,6 +789,7 @@ function SudokuApp() {
       isDaily={isDaily}
       dailyOutcome={dailyOutcome}
       onRetryDailySubmit={() => submitDailyGrid(grid)}
+      onLeaderboard={openLeaderboard}
       onMenu={() => {
         // There is no way back into this game from the menu, so leaving
         // a started, unfinished game here abandons it.
@@ -805,6 +832,9 @@ function MenuScreen({
   showPersonaPill,
   persona,
   onSelectPersona,
+  apiClient,
+  onStartDaily,
+  onLeaderboard,
   dailyError,
 }) {
   const [hoverDiff, setHoverDiff] = useState(null);
@@ -927,6 +957,18 @@ function MenuScreen({
           );
         })}
       </div>
+
+      {apiClient?.isAvailable() && (
+        <DailyCard
+          T={T}
+          fontScale={fontScale}
+          apiClient={apiClient}
+          persona={persona}
+          loading={loading}
+          onStartDaily={onStartDaily}
+          onLeaderboard={onLeaderboard}
+        />
+      )}
 
       <button
         onClick={onStats}
@@ -1300,7 +1342,7 @@ function GameScreen(props) {
     autoCheck, setAutoCheck, cellState, padState, isGiven,
     placeNumber, clearCell, useHint, handleUndo, canUndo,
     difficulty, onMenu, onNewGame, onSettings,
-    isDaily = false, dailyOutcome = null, onRetryDailySubmit,
+    isDaily = false, dailyOutcome = null, onRetryDailySubmit, onLeaderboard,
   } = props;
 
   const fs = (px) => Math.round(px * fontScale);
@@ -1452,6 +1494,7 @@ function GameScreen(props) {
               difficulty={difficulty}
               outcome={dailyOutcome}
               onRetry={onRetryDailySubmit}
+              onLeaderboard={onLeaderboard}
               onMenu={onMenu}
             />
           )}
