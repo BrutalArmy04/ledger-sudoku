@@ -36,6 +36,21 @@ npm run electron:dev   # same app in its own desktop window
 npm test               # puzzle-engine test suite (Vitest)
 ```
 
+## Local backend & full stack
+
+The web build and the packaged desktop app make no API calls unless `VITE_API_URL` / `LEDGER_API_URL` is set (`npm run electron:dev` uses `http://localhost:5100` by default). To run the full local backend — synced classic games & stats, pre-generated puzzle bank, Daily puzzle, and leaderboard — you need **.NET 10 SDK**, **SQL Server LocalDB** (`MSSQLLocalDB`), **Azurite** (global npm), and **Azure Functions Core Tools v4**:
+
+```powershell
+.\scripts\dev-local.ps1              # migrations + Azurite + API (:5100) + Functions (:7071) + seed
+.\scripts\smoke-test.ps1             # end-to-end API smoke test (dedicated smoke-* dev identities)
+npm run dev                          # web client at http://localhost:5173 (reads .env.local)
+# or, separately:
+npm run electron:dev                 # desktop client over Electron IPC (no CORS)
+.\scripts\dev-local.ps1 -Action Stop # stops only the processes started by dev-local.ps1
+```
+
+See **[docs/local-dev.md](docs/local-dev.md)** for full setup steps, manual startup commands, API endpoint reference, environment variables, dev personas, `dotnet user-secrets` HMAC key configuration, and local/client operational notes.
+
 ## Build it yourself
 
 ```bash
@@ -60,7 +75,9 @@ puzzle is verified to have exactly one solution** before either CI pipeline
 (the Pages deploy or a release build) is allowed to proceed.
 
 The React UI is in `src/App.jsx`, and the desktop entry point — window
-setup and per-platform menu handling — is in `electron/main.cjs`.
+setup, IPC API bridge, and per-platform menu handling — is in `electron/main.cjs`.
+The optional local/Azure backend (ASP.NET Core `.NET 10` API, Azure Functions isolated worker,
+and shared C# engine/data library) lives in `api/`, `functions/`, and `shared/LedgerSudoku.Core/`.
 
 Design decisions and the bugs behind them (why the layout had to be
 restructured to become responsive, how notes were unreachable on every
@@ -73,4 +90,6 @@ Stats (games played, win rate, streaks, best times) are saved locally and
 survive restarts — in the browser's localStorage on the web, and in the
 app's own storage on desktop. A game counts as played from its first
 answer; leaving it unfinished resets the streak. The bookkeeping lives in
-`src/stats.js`, covered by `src/stats.test.js`.
+`src/stats.js`, covered by `src/stats.test.js`. When connected to the backend
+with a signed-in user, finished classic games also sync idempotently through
+an offline queue (`src/lib/syncQueue.js`).

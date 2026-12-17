@@ -79,9 +79,9 @@ GitHub Actions se autentifică în Azure prin OIDC (federated credential), făr�
 
 Clientul primește adresa API-ului la build, prin `VITE_API_URL`.
 
-## Stare (15 dec 2026)
+## Stare (17 dec 2026)
 
-Backend-ul rulează local (LocalDB, Azurite, Azure Functions Core Tools): sincronizarea jocurilor și statisticile, motorul C#, banca de puzzle-uri cu funcția de reumplere și endpoint-ul ei. Urmează puzzle-ul zilei cu validarea prin Service Bus și clasamentul, apoi integrarea clientului (termen „code complete”: 21 dec). Partea de Azure (infrastructură, securitate, monitorizare, deployment) urmează între 22 dec și 11 ian.
+Etapa 1 (backend și integrare locală) este completă în cod și rulează local (LocalDB, Azurite, Azure Functions Core Tools): sincronizarea jocurilor și statisticile, motorul C# (paritate 233/233 cu motorul JS), banca de puzzle-uri cu reumplere și rotație în două faze, puzzle-ul zilei cu validare asincronă și clasamentul, integrarea clientului (web și Electron prin IPC, cu coadă offline), plus scripturile locale de pornire și smoke test. Local, validarea rulează în proces; funcția `ProcessGameResult` cu trigger Service Bus există și se testează cu Service Bus real în Azure. Urmează etapa Azure (Terraform, securitate, monitorizare, deployment) în France Central: API-ul pe Azure Container Apps și funcțiile pe Flex Consumption, pentru că abonamentul Azure for Students are cota App Service B1 = 0 în France Central.
 
 ## De verificat înainte de implementarea în Azure
 
