@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
-import { cloneGrid, peers, generatePuzzle, boardIsComplete } from "./lib/sudoku.js";
+import { cloneGrid, peers, boardIsComplete } from "./lib/sudoku.js";
+import { difficultyFallbackNotice, generateExact } from "./lib/generateExact.js";
 import { digitPadState } from "./lib/pad.js";
 import { evaluatePlacement, showMistakesInStatusBar } from "./lib/mistakes.js";
 import { recordStart, recordWin, recordAbandon, loadStats } from "./stats.js";
@@ -130,6 +131,7 @@ function SudokuApp() {
   const [autoCheck, setAutoCheck] = useState(true);
   const [flashError, setFlashError] = useState(null);
   const [actualDifficulty, setActualDifficulty] = useState(null);
+  const [difficultyNotice, setDifficultyNotice] = useState(null);
   const [loading, setLoading] = useState(false);
 
   // Stats persist like settings. Loading also turns a game that was still in
@@ -167,9 +169,10 @@ function SudokuApp() {
 
   const startGame = useCallback((diff) => {
     updateStats(recordAbandon); // no-op unless the current game was started and not won
+    setDifficultyNotice(null);
     setLoading(true);
     setTimeout(() => {
-      const { puzzle: p, solved, difficulty: actual } = generatePuzzle(diff);
+      const { puzzle: p, solved, difficulty: actual, requested, matched } = generateExact(diff);
       setPuzzle(p);
       setSolution(solved);
       setGrid(cloneGrid(p));
@@ -185,6 +188,7 @@ function SudokuApp() {
       setWon(false);
       setActualDifficulty(actual);
       setDifficulty(diff);
+      setDifficultyNotice(difficultyFallbackNotice({ actual, requested, matched }));
       setScreen("game");
       setLoading(false);
     }, 30);
@@ -511,6 +515,7 @@ function SudokuApp() {
       handleUndo={handleUndo}
       canUndo={!won && !paused && history.length > 0}
       difficulty={actualDifficulty || difficulty}
+      difficultyNotice={difficultyNotice}
       onMenu={() => {
         // There is no way back into this game from the menu, so leaving
         // a started, unfinished game here abandons it.
@@ -1015,7 +1020,7 @@ function GameScreen(props) {
     mode, setMode, mistakes, hintsLeft, seconds, paused, setPaused, won,
     autoCheck, setAutoCheck, cellState, padState, isGiven,
     placeNumber, clearCell, useHint, handleUndo, canUndo,
-    difficulty, onMenu, onNewGame, onSettings,
+    difficulty, difficultyNotice, onMenu, onNewGame, onSettings,
   } = props;
 
   const fs = (px) => Math.round(px * fontScale);
@@ -1078,7 +1083,7 @@ function GameScreen(props) {
       `}</style>
 
       {/* Top bar */}
-      <div className="lsg-row lsg-topbar">
+      <div className="lsg-row lsg-topbar" style={difficultyNotice ? { flexWrap: "wrap" } : undefined}>
         <button onClick={onMenu} className="iconbtn" style={{ background: "transparent", border: "none", color: T.textMuted, fontSize: fs(14), padding: "6px 8px", borderRadius: 6 }}>
           ← Menu
         </button>
@@ -1093,6 +1098,20 @@ function GameScreen(props) {
             {themeMode === "light" ? "🌙" : "☀️"}
           </button>
         </div>
+        {difficultyNotice && (
+          <div
+            role="status"
+            style={{
+              flexBasis: "100%",
+              fontSize: fs(12),
+              color: T.textMuted,
+              textAlign: "center",
+              marginTop: 4,
+            }}
+          >
+            {difficultyNotice}
+          </div>
+        )}
       </div>
 
       {/* Status row */}
