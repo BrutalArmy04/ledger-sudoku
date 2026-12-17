@@ -43,7 +43,7 @@ The web build and the packaged desktop app make no API calls unless `VITE_API_UR
 ```powershell
 .\scripts\dev-local.ps1              # migrations + Azurite + API (:5100) + Functions (:7071) + seed
 .\scripts\smoke-test.ps1             # end-to-end API smoke test (dedicated smoke-* dev identities)
-npm run dev                          # web client at http://localhost:5173 (reads .env.local)
+npm run dev                          # web client at http://localhost:5173 (reads .env.development.local; prod builds ignore it)
 # or, separately:
 npm run electron:dev                 # desktop client over Electron IPC (no CORS)
 .\scripts\dev-local.ps1 -Action Stop # stops only the processes started by dev-local.ps1

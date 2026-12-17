@@ -17,15 +17,16 @@ This guide covers running the complete Ledger Sudoku stack locally (SQL Server L
 
 ### First-time local config files (git-ignored)
 
-1. **Client `.env.local`** (copy from `.env.example`):
+1. **Client `.env.development.local`** (copy from `.env.example`):
    ```powershell
-   Copy-Item .env.example .env.local
+   Copy-Item .env.example .env.development.local
    ```
    Defaults:
    ```dotenv
    VITE_API_URL=http://localhost:5100
    VITE_DEV_AUTH=true
    ```
+   Use `.env.development.local` (not `.env.local`) because Vite loads `.env.local` in production builds too, whereas `.env.development.local` is read only by the dev server so local release builds (`npm run build`, `npm run dist:win`, `npm run electron:build`) never bake `localhost:5100` or `VITE_DEV_AUTH=true` into `dist/`.
 2. **Functions `functions/local.settings.json`** (auto-copied by `scripts/dev-local.ps1` if missing, or copy manually):
    ```powershell
    Copy-Item functions\local.settings.example.json functions\local.settings.json
@@ -166,8 +167,8 @@ Base URL (local): `http://localhost:5100`. All timestamps are UTC ISO-8601; grid
 
 | Variable | Where Used | Local Dev Value | Behavior When Unset |
 | --- | --- | --- | --- |
-| `VITE_API_URL` | Vite browser build (`.env.local`) | `http://localhost:5100` | Browser client runs offline with no API calls (GitHub Pages default). |
-| `VITE_DEV_AUTH` | Vite build (`.env.local`) | `true` | Hides the Dev persona switcher pill and sends no `Authorization` header. |
+| `VITE_API_URL` | Vite dev server (`.env.development.local`) or CI build env | `http://localhost:5100` | Browser client runs offline with no API calls (GitHub Pages default); production builds never read `.env.development.local`. |
+| `VITE_DEV_AUTH` | Vite dev server (`.env.development.local`) | `true` | Hides the Dev persona switcher pill and sends no `Authorization` header. |
 | `LEDGER_API_URL` | Electron main process (`electron/main.cjs`, passed via `cross-env` in `npm run electron:dev`) | `http://localhost:5100` | Unpackaged dev (`!app.isPackaged`) defaults to `http://localhost:5100`; packaged builds default to `null` (preload omits `window.ledgerApi`, no API calls). Inside Electron, `window.ledgerApi` takes precedence over `VITE_API_URL`. Must be an absolute `http`/`https` origin with no path, query, or fragment. |
 
 > **Note:** Even when no API URL is configured, the client always loads the Google Fonts stylesheet (known; CSP / self-hosting is planned for the Azure stage).
