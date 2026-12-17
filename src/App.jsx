@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
-import { cloneGrid, peers, generatePuzzle, boardIsComplete } from "./lib/sudoku.js";
+import { cloneGrid, peers, boardIsComplete } from "./lib/sudoku.js";
+import { difficultyFallbackNotice, generateExact } from "./lib/generateExact.js";
 import { digitPadState } from "./lib/pad.js";
 import { getDefaultApiClient } from "./lib/apiClient.js";
 import { fetchBankPuzzle } from "./lib/puzzleSource.js";
@@ -28,6 +29,7 @@ import {
   isSolvedWithoutSolution,
 } from "./lib/dailyRules.js";
 import { startDailyPuzzle, submitAndPollDaily } from "./lib/dailyClient.js";
+import { evaluatePlacement, showMistakesInStatusBar } from "./lib/mistakes.js";
 import { recordStart, recordWin, recordAbandon, loadStats } from "./stats.js";
 import { updateStoredStats, watchStoredStats } from "./statsStorage.js";
 import { THEME, ACCENT_PRESETS, FONT_SCALES } from "./themes.js";
@@ -156,6 +158,7 @@ function SudokuApp() {
   const [autoCheck, setAutoCheck] = useState(true);
   const [flashError, setFlashError] = useState(null);
   const [actualDifficulty, setActualDifficulty] = useState(null);
+  const [difficultyNotice, setDifficultyNotice] = useState(null);
   const [loading, setLoading] = useState(false);
 
   // Stats persist like settings. Loading also turns a game that was still in
@@ -335,6 +338,7 @@ function SudokuApp() {
     setDailySession(null);
     setDailyOutcome(null);
     setDailyError(null);
+    setDifficultyNotice(null);
     dailyGameIdRef.current = null;
     const requestId = ++startRequestIdRef.current;
     setLoading(true);
@@ -346,8 +350,9 @@ function SudokuApp() {
     }
     setTimeout(() => {
       if (startRequestIdRef.current !== requestId) return;
-      const { puzzle: p, solved, difficulty: actual } = generatePuzzle(diff);
+      const { puzzle: p, solved, difficulty: actual, requested, matched } = generateExact(diff);
       applyStartedPuzzle(p, solved, actual, diff, null);
+      setDifficultyNotice(difficultyFallbackNotice({ actual, requested, matched }));
     }, 30);
   }, [apiClient, applyStartedPuzzle, dailySession, syncCompleteGame, updateStats]);
 
@@ -358,6 +363,7 @@ function SudokuApp() {
     }
     setDailyError(null);
     setDailyOutcome(null);
+    setDifficultyNotice(null);
     dailyGameIdRef.current = null;
     const requestId = ++startRequestIdRef.current;
     setLoading(true);
@@ -482,12 +488,21 @@ function SudokuApp() {
         newNotes[pr][pc].delete(n);
       }
 
-      const correct = solution ? solution[r][c] === n : !hasPeerConflict(newGrid, r, c);
-      if (autoCheck && !correct) {
-        if (solution) {
+      if (solution) {
+        const { isMistake, shouldFlash } = evaluatePlacement({
+          placed: n,
+          expected: solution[r][c],
+          autoCheck,
+        });
+        if (isMistake) {
           mistakesRef.current += 1;
           setMistakes((m) => m + 1);
         }
+        if (shouldFlash) {
+          setFlashError([r, c]);
+          setTimeout(() => setFlashError(null), 420);
+        }
+      } else if (autoCheck && hasPeerConflict(newGrid, r, c)) {
         setFlashError([r, c]);
         setTimeout(() => setFlashError(null), 420);
       }
@@ -746,6 +761,7 @@ function SudokuApp() {
           dailyGameIdRef.current = null;
           setDailySession(null);
           setDailyOutcome(null);
+          setDifficultyNotice(null);
           setScreen("menu");
         }}
       />
@@ -790,6 +806,7 @@ function SudokuApp() {
       dailyOutcome={dailyOutcome}
       onRetryDailySubmit={() => submitDailyGrid(grid)}
       onLeaderboard={openLeaderboard}
+      difficultyNotice={difficultyNotice}
       onMenu={() => {
         // There is no way back into this game from the menu, so leaving
         // a started, unfinished game here abandons it.
@@ -803,6 +820,7 @@ function SudokuApp() {
         dailyGameIdRef.current = null;
         setDailySession(null);
         setDailyOutcome(null);
+        setDifficultyNotice(null);
         setScreen("menu");
       }}
       onNewGame={() => startGame(difficulty)}
@@ -1341,7 +1359,7 @@ function GameScreen(props) {
     mode, setMode, mistakes, hintsLeft, seconds, paused, setPaused, won,
     autoCheck, setAutoCheck, cellState, padState, isGiven,
     placeNumber, clearCell, useHint, handleUndo, canUndo,
-    difficulty, onMenu, onNewGame, onSettings,
+    difficulty, difficultyNotice, onMenu, onNewGame, onSettings,
     isDaily = false, dailyOutcome = null, onRetryDailySubmit, onLeaderboard,
   } = props;
 
@@ -1405,7 +1423,7 @@ function GameScreen(props) {
       `}</style>
 
       {/* Top bar */}
-      <div className="lsg-row lsg-topbar">
+      <div className="lsg-row lsg-topbar" style={!isDaily && difficultyNotice ? { flexWrap: "wrap" } : undefined}>
         <button onClick={onMenu} className="iconbtn" style={{ background: "transparent", border: "none", color: T.textMuted, fontSize: fs(14), padding: "6px 8px", borderRadius: 6 }}>
           ← Menu
         </button>
@@ -1420,6 +1438,20 @@ function GameScreen(props) {
             {themeMode === "light" ? "🌙" : "☀️"}
           </button>
         </div>
+        {!isDaily && difficultyNotice && (
+          <div
+            role="status"
+            style={{
+              flexBasis: "100%",
+              fontSize: fs(12),
+              color: T.textMuted,
+              textAlign: "center",
+              marginTop: 4,
+            }}
+          >
+            {difficultyNotice}
+          </div>
+        )}
       </div>
 
       {/* Status row */}
@@ -1435,7 +1467,7 @@ function GameScreen(props) {
             {formatTime(seconds)}
           </span>
         </div>
-        {!isDaily && (
+        {!isDaily && showMistakesInStatusBar(autoCheck) && (
           <div style={{ fontSize: fs(13), color: mistakes > 0 ? T.error : T.textMuted, fontFamily: "'JetBrains Mono', monospace" }}>
             Mistakes: {mistakes}
           </div>
