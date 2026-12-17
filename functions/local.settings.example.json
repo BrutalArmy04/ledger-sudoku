@@ -9,7 +9,7 @@
     "PuzzleBank__RotatePerRun": "5",
     "PuzzleBank__MaxGenerationsPerRun": "500",
     "PuzzleBank__CreateContainers": "true",
-    "DailyPuzzleSchedule": "0 0 0 * * *",
+    "DailyPuzzleSchedule": "0 5 * * * *",
     "DailyPuzzle__Difficulty": "Hard",
     "DailyPuzzle__CreateContainer": "true",
     "ServiceBus__fullyQualifiedNamespace": "<your-namespace>.servicebus.windows.net",
