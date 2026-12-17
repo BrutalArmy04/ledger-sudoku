@@ -1,6 +1,33 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { cloneGrid, peers, generatePuzzle, boardIsComplete } from "./lib/sudoku.js";
 import { digitPadState } from "./lib/pad.js";
+import { getDefaultApiClient } from "./lib/apiClient.js";
+import { fetchBankPuzzle } from "./lib/puzzleSource.js";
+import {
+  STORAGE_KEY_DEV_PERSONA,
+  isDevAuthEnabled,
+  getPersona,
+  setPersona,
+} from "./lib/devAuth.js";
+import {
+  generateGameId,
+  startActiveGame,
+  updateActiveGame,
+  completeActiveGame,
+  abandonLeftoverActiveGame,
+  createSyncFlusher,
+} from "./lib/syncQueue.js";
+import DevPersonaPill from "./daily/DevPersonaPill.jsx";
+import DailyResultOverlay from "./daily/DailyResultOverlay.jsx";
+import DailyCompletedScreen from "./daily/DailyCompletedScreen.jsx";
+import DailyCard from "./daily/DailyCard.jsx";
+import LeaderboardScreen from "./daily/LeaderboardScreen.jsx";
+import {
+  computeServerElapsedSeconds,
+  hasPeerConflict,
+  isSolvedWithoutSolution,
+} from "./lib/dailyRules.js";
+import { startDailyPuzzle, submitAndPollDaily } from "./lib/dailyClient.js";
 import { recordStart, recordWin, recordAbandon, loadStats } from "./stats.js";
 import { updateStoredStats, watchStoredStats } from "./statsStorage.js";
 import { THEME, ACCENT_PRESETS, FONT_SCALES } from "./themes.js";
@@ -155,39 +182,226 @@ function SudokuApp() {
   }, []);
 
   const timerRef = useRef(null);
+  const startRequestIdRef = useRef(0);
+  const apiClient = useMemo(() => getDefaultApiClient(), []);
+  const devAuthEnabled = useMemo(() => isDevAuthEnabled(), []);
+  const [persona, setPersonaState] = useState(() =>
+    devAuthEnabled && apiClient.isAvailable() ? getPersona(browserStorage()) : null
+  );
+  const [dailySession, setDailySession] = useState(null);
+  const [dailyOutcome, setDailyOutcome] = useState(null);
+  const [dailyError, setDailyError] = useState(null);
+  const isDaily = dailySession !== null;
+  const hintsUsedRef = useRef(0);
+  const mistakesRef = useRef(0);
+  const secondsRef = useRef(0);
+  const bankPuzzleIdRef = useRef(null);
+  const dailyGameIdRef = useRef(null);
 
   useEffect(() => {
-    if (screen === "game" && !paused && !won) {
-      timerRef.current = setInterval(() => setSeconds((s) => s + 1), 1000);
-      return () => clearInterval(timerRef.current);
+    secondsRef.current = seconds;
+  }, [seconds]);
+
+  const syncFlusher = useMemo(
+    () =>
+      createSyncFlusher({
+        storage: browserStorage(),
+        client: apiClient,
+        getCurrentOid: () => (devAuthEnabled ? getPersona(browserStorage())?.oid ?? null : null),
+      }),
+    [apiClient, devAuthEnabled]
+  );
+
+  useEffect(() => {
+    if (!devAuthEnabled || !apiClient.isAvailable()) return;
+    const onPersonaStorage = (e) => {
+      if (e.key !== STORAGE_KEY_DEV_PERSONA && e.key !== null) return;
+      setPersonaState(getPersona(browserStorage()));
+    };
+    window.addEventListener("storage", onPersonaStorage);
+    return () => window.removeEventListener("storage", onPersonaStorage);
+  }, [apiClient, devAuthEnabled]);
+
+  useEffect(() => {
+    if (!apiClient.isAvailable()) return;
+    abandonLeftoverActiveGame(browserStorage());
+    syncFlusher.flush();
+    const onOnline = () => {
+      syncFlusher.flush();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        updateActiveGame(browserStorage(), {
+          seconds: secondsRef.current,
+          mistakes: mistakesRef.current,
+          hintsUsed: hintsUsedRef.current,
+        });
+      }
+    };
+    window.addEventListener("online", onOnline);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [apiClient, syncFlusher]);
+
+  const handleSelectPersona = useCallback(
+    (oid) => {
+      const next = setPersona(browserStorage(), oid);
+      setPersonaState(next);
+      if (next && apiClient.isAvailable()) {
+        syncFlusher.flush();
+      }
+    },
+    [apiClient, syncFlusher]
+  );
+
+  const syncActiveProgress = useCallback(
+    (diffKey) => {
+      if (!devAuthEnabled || !apiClient.isAvailable()) return;
+      const storage = browserStorage();
+      const activePersona = getPersona(storage);
+      if (!activePersona) return;
+      startActiveGame(storage, { ownerOid: activePersona.oid, difficulty: diffKey });
+      updateActiveGame(storage, {
+        seconds: secondsRef.current,
+        mistakes: mistakesRef.current,
+        hintsUsed: hintsUsedRef.current,
+      });
+    },
+    [apiClient, devAuthEnabled]
+  );
+
+  const syncCompleteGame = useCallback(
+    (result) => {
+      if (!apiClient.isAvailable()) return;
+      const rec = completeActiveGame(browserStorage(), {
+        result,
+        seconds: secondsRef.current,
+        mistakes: mistakesRef.current,
+        hintsUsed: hintsUsedRef.current,
+      });
+      if (rec) syncFlusher.flush();
+    },
+    [apiClient, syncFlusher]
+  );
+
+  useEffect(() => {
+    if (screen === "game" && !won) {
+      if (isDaily) {
+        const tick = () => setSeconds(computeServerElapsedSeconds(dailySession.startedAtUtc));
+        tick();
+        timerRef.current = setInterval(tick, 1000);
+        return () => clearInterval(timerRef.current);
+      }
+      if (!paused) {
+        timerRef.current = setInterval(() => setSeconds((s) => s + 1), 1000);
+        return () => clearInterval(timerRef.current);
+      }
     }
     return () => clearInterval(timerRef.current);
-  }, [screen, paused, won]);
+  }, [screen, paused, won, isDaily, dailySession]);
 
-  const startGame = useCallback((diff) => {
-    updateStats(recordAbandon); // no-op unless the current game was started and not won
+  const applyStartedPuzzle = useCallback((p, solved, actual, diff, bankId = null) => {
+    hintsUsedRef.current = 0;
+    mistakesRef.current = 0;
+    secondsRef.current = 0;
+    bankPuzzleIdRef.current = bankId;
+    setPuzzle(p);
+    setSolution(solved);
+    setGrid(cloneGrid(p));
+    setNotesGrid(Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => new Set())));
+    setSelected(null);
+    setSelectedDigit(null);
+    setMode("normal");
+    setHistory([]);
+    setMistakes(0);
+    setHintsLeft(3);
+    setSeconds(0);
+    setPaused(false);
+    setWon(false);
+    setActualDifficulty(actual);
+    setDifficulty(diff);
+    setScreen("game");
+    setLoading(false);
+  }, []);
+
+  const startGame = useCallback(async (diff) => {
+    if (!dailySession) {
+      updateStats(recordAbandon); // no-op unless the current game was started and not won
+      syncCompleteGame("Abandoned");
+    }
+    setDailySession(null);
+    setDailyOutcome(null);
+    setDailyError(null);
+    dailyGameIdRef.current = null;
+    const requestId = ++startRequestIdRef.current;
     setLoading(true);
+    const bank = await fetchBankPuzzle(apiClient, diff);
+    if (startRequestIdRef.current !== requestId) return;
+    if (bank) {
+      applyStartedPuzzle(bank.puzzle, bank.solution, bank.difficulty, diff, bank.id);
+      return;
+    }
     setTimeout(() => {
+      if (startRequestIdRef.current !== requestId) return;
       const { puzzle: p, solved, difficulty: actual } = generatePuzzle(diff);
-      setPuzzle(p);
-      setSolution(solved);
-      setGrid(cloneGrid(p));
-      setNotesGrid(Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => new Set())));
-      setSelected(null);
-      setSelectedDigit(null);
-      setMode("normal");
-      setHistory([]);
-      setMistakes(0);
-      setHintsLeft(3);
-      setSeconds(0);
-      setPaused(false);
-      setWon(false);
-      setActualDifficulty(actual);
-      setDifficulty(diff);
-      setScreen("game");
-      setLoading(false);
+      applyStartedPuzzle(p, solved, actual, diff, null);
     }, 30);
-  }, [updateStats]);
+  }, [apiClient, applyStartedPuzzle, dailySession, syncCompleteGame, updateStats]);
+
+  const startDaily = useCallback(async () => {
+    if (!dailySession) {
+      updateStats(recordAbandon);
+      syncCompleteGame("Abandoned");
+    }
+    setDailyError(null);
+    setDailyOutcome(null);
+    dailyGameIdRef.current = null;
+    const requestId = ++startRequestIdRef.current;
+    setLoading(true);
+    const res = await startDailyPuzzle(apiClient);
+    if (startRequestIdRef.current !== requestId) return;
+    if (!res.ok) {
+      setLoading(false);
+      setDailyError(res.message);
+      return res;
+    }
+    setDailySession(res.session);
+    if (res.session.completed) {
+      setLoading(false);
+      setScreen("game");
+      return res;
+    }
+    applyStartedPuzzle(res.session.puzzle, null, res.session.difficulty, res.session.difficulty, null);
+    const initialElapsed = computeServerElapsedSeconds(res.session.startedAtUtc);
+    secondsRef.current = initialElapsed;
+    setSeconds(initialElapsed);
+    return res;
+  }, [apiClient, applyStartedPuzzle, dailySession, syncCompleteGame, updateStats]);
+
+  const submitDailyGrid = useCallback(
+    async (solvedGrid) => {
+      if (!dailySession) return null;
+      const requestId = startRequestIdRef.current;
+      if (!dailyGameIdRef.current) {
+        dailyGameIdRef.current = generateGameId();
+      }
+      setDailyOutcome({ status: "submitting" });
+      const outcome = await submitAndPollDaily(apiClient, {
+        dailyPuzzleId: dailySession.dailyPuzzleId,
+        token: dailySession.token,
+        grid: solvedGrid,
+        clientSeconds: secondsRef.current,
+        gameId: dailyGameIdRef.current,
+      });
+      if (startRequestIdRef.current !== requestId) return null;
+      setDailyOutcome(outcome);
+      return outcome;
+    },
+    [apiClient, dailySession]
+  );
 
   // `fromHint` marks the step a hint made, so undoing it gives the hint back.
   const pushHistory = useCallback((g, n, fromHint = false) => {
@@ -203,7 +417,10 @@ function SudokuApp() {
     const last = history[history.length - 1];
     setGrid(last.grid);
     setNotesGrid(last.notes);
-    if (last.fromHint) setHintsLeft((h) => h + 1);
+    if (last.fromHint) {
+      hintsUsedRef.current = Math.max(0, hintsUsedRef.current - 1);
+      setHintsLeft((h) => h + 1);
+    }
     setHistory(history.slice(0, -1));
   }, [history, won, paused]);
 
@@ -214,13 +431,21 @@ function SudokuApp() {
   const finishIfSolved = useCallback(
     (newGrid) => {
       if (!boardIsComplete(newGrid)) return;
+      if (!solution) {
+        if (!dailySession || !isSolvedWithoutSolution(newGrid, puzzle)) return;
+        dailyGameIdRef.current = generateGameId();
+        setWon(true);
+        submitDailyGrid(newGrid);
+        return;
+      }
       const allCorrect = newGrid.every((row, ri) => row.every((v, ci) => v === solution[ri][ci]));
       if (!allCorrect) return;
       setWon(true);
       const diffKey = actualDifficulty || difficulty;
       updateStats((s) => recordWin(s, { difficulty: diffKey, seconds }));
+      syncCompleteGame("Won");
     },
-    [solution, actualDifficulty, difficulty, seconds, updateStats]
+    [solution, puzzle, dailySession, submitDailyGrid, actualDifficulty, difficulty, seconds, syncCompleteGame, updateStats]
   );
 
   // Core placement logic, independent of how the cell/number were chosen.
@@ -257,20 +482,26 @@ function SudokuApp() {
         newNotes[pr][pc].delete(n);
       }
 
-      const correct = solution[r][c] === n;
+      const correct = solution ? solution[r][c] === n : !hasPeerConflict(newGrid, r, c);
       if (autoCheck && !correct) {
-        setMistakes((m) => m + 1);
+        if (solution) {
+          mistakesRef.current += 1;
+          setMistakes((m) => m + 1);
+        }
         setFlashError([r, c]);
         setTimeout(() => setFlashError(null), 420);
       }
 
       setGrid(newGrid);
       setNotesGrid(newNotes);
-      updateStats(recordStart); // first answer on the board makes the game "played"
+      if (!dailySession) {
+        updateStats(recordStart); // first answer on the board makes the game "played"
+        syncActiveProgress(actualDifficulty || difficulty);
+      }
       finishIfSolved(newGrid);
       return true;
     },
-    [grid, notesGrid, won, paused, isGiven, solution, autoCheck, pushHistory, finishIfSolved, updateStats]
+    [grid, notesGrid, won, paused, isGiven, solution, dailySession, autoCheck, pushHistory, finishIfSolved, updateStats, syncActiveProgress, actualDifficulty, difficulty]
   );
 
   // Keyboard-entry path: acts on the currently selected cell, using the
@@ -359,7 +590,7 @@ function SudokuApp() {
   }, [selected, grid, notesGrid, won, paused, isGiven, pushHistory]);
 
   const useHint = useCallback(() => {
-    if (!selected || !grid || hintsLeft <= 0 || won || paused) return;
+    if (!solution || !selected || !grid || hintsLeft <= 0 || won || paused) return;
     const [r, c] = selected;
     if (isGiven(r, c) || grid[r][c] === solution[r][c]) return;
     pushHistory(grid, notesGrid, true);
@@ -370,10 +601,12 @@ function SudokuApp() {
     for (const [pr, pc] of peers(r, c)) newNotes[pr][pc].delete(solution[r][c]);
     setGrid(newGrid);
     setNotesGrid(newNotes);
+    hintsUsedRef.current += 1;
     setHintsLeft((h) => h - 1);
     updateStats(recordStart); // a hint is an answer too
+    syncActiveProgress(actualDifficulty || difficulty);
     finishIfSolved(newGrid);
-  }, [selected, grid, notesGrid, hintsLeft, won, paused, isGiven, solution, pushHistory, finishIfSolved, updateStats]);
+  }, [selected, grid, notesGrid, hintsLeft, won, paused, isGiven, solution, pushHistory, finishIfSolved, updateStats, syncActiveProgress, actualDifficulty, difficulty]);
 
   // keyboard support
   useEffect(() => {
@@ -401,7 +634,7 @@ function SudokuApp() {
   const selectedValue = selected && grid ? grid[selected[0]][selected[1]] : 0;
 
   // Remaining count + dimmed/disabled per pad digit (rules in src/lib/pad.js).
-  const padState = useMemo(() => digitPadState(grid, solution, autoCheck), [grid, solution, autoCheck]);
+  const padState = useMemo(() => digitPadState(grid, solution, autoCheck && Boolean(solution)), [grid, solution, autoCheck]);
 
   // A digit whose button just became disabled can't be clicked to disarm it,
   // so disarm it here; otherwise every cell click would keep placing it.
@@ -413,7 +646,7 @@ function SudokuApp() {
     (r, c) => {
       const isSelected = selected && selected[0] === r && selected[1] === c;
       const value = grid ? grid[r][c] : 0;
-      const isError = autoCheck && value !== 0 && solution && value !== solution[r][c];
+      const isError = autoCheck && value !== 0 && (solution ? value !== solution[r][c] : hasPeerConflict(grid, r, c));
       const isFlash = flashError && flashError[0] === r && flashError[1] === c;
 
       // A digit armed on the number pad takes over highlighting: show every
@@ -435,6 +668,15 @@ function SudokuApp() {
     [selected, grid, selectedValue, selectedDigit, autoCheck, solution, flashError]
   );
 
+  const openLeaderboard = useCallback(() => {
+    startRequestIdRef.current += 1;
+    dailyGameIdRef.current = null;
+    setLoading(false);
+    setDailySession(null);
+    setDailyOutcome(null);
+    setScreen("leaderboard");
+  }, []);
+
   if (screen === "menu") {
     return (
       <MenuScreen
@@ -450,6 +692,25 @@ function SudokuApp() {
           prevScreenRef.current = "menu";
           setScreen("settings");
         }}
+        showPersonaPill={devAuthEnabled && apiClient.isAvailable()}
+        persona={persona}
+        onSelectPersona={handleSelectPersona}
+        apiClient={apiClient}
+        onStartDaily={startDaily}
+        onLeaderboard={openLeaderboard}
+        dailyError={dailyError}
+      />
+    );
+  }
+
+  if (screen === "leaderboard") {
+    return (
+      <LeaderboardScreen
+        T={T}
+        fontScale={fontScale}
+        apiClient={apiClient}
+        currentDisplayName={persona?.displayName ?? null}
+        onBack={() => setScreen("menu")}
       />
     );
   }
@@ -468,6 +729,25 @@ function SudokuApp() {
         prefs={prefs}
         setPrefs={setPrefs}
         onBack={() => setScreen(prevScreenRef.current)}
+      />
+    );
+  }
+
+  if (isDaily && dailySession.completed) {
+    return (
+      <DailyCompletedScreen
+        T={T}
+        fontScale={fontScale}
+        date={dailySession.date}
+        difficulty={dailySession.difficulty}
+        onLeaderboard={openLeaderboard}
+        onMenu={() => {
+          startRequestIdRef.current += 1;
+          dailyGameIdRef.current = null;
+          setDailySession(null);
+          setDailyOutcome(null);
+          setScreen("menu");
+        }}
       />
     );
   }
@@ -506,10 +786,23 @@ function SudokuApp() {
       handleUndo={handleUndo}
       canUndo={!won && !paused && history.length > 0}
       difficulty={actualDifficulty || difficulty}
+      isDaily={isDaily}
+      dailyOutcome={dailyOutcome}
+      onRetryDailySubmit={() => submitDailyGrid(grid)}
+      onLeaderboard={openLeaderboard}
       onMenu={() => {
         // There is no way back into this game from the menu, so leaving
         // a started, unfinished game here abandons it.
-        updateStats(recordAbandon);
+        startRequestIdRef.current += 1;
+        setLoading(false);
+        if (!dailySession) {
+          updateStats(recordAbandon);
+          syncCompleteGame("Abandoned");
+          syncFlusher.flush();
+        }
+        dailyGameIdRef.current = null;
+        setDailySession(null);
+        setDailyOutcome(null);
         setScreen("menu");
       }}
       onNewGame={() => startGame(difficulty)}
@@ -526,7 +819,24 @@ function SudokuApp() {
    MENU SCREEN
    ============================================================ */
 
-function MenuScreen({ T, themeMode, setThemeMode, fontScale = 1, onStart, loading, stats, onStats, onSettings }) {
+function MenuScreen({
+  T,
+  themeMode,
+  setThemeMode,
+  fontScale = 1,
+  onStart,
+  loading,
+  stats,
+  onStats,
+  onSettings,
+  showPersonaPill,
+  persona,
+  onSelectPersona,
+  apiClient,
+  onStartDaily,
+  onLeaderboard,
+  dailyError,
+}) {
   const [hoverDiff, setHoverDiff] = useState(null);
   const fs = (px) => Math.round(px * fontScale);
 
@@ -553,7 +863,10 @@ function MenuScreen({ T, themeMode, setThemeMode, fontScale = 1, onStart, loadin
         @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
       `}</style>
 
-      <div style={{ position: "absolute", top: 20, right: 20, display: "flex", gap: 8 }}>
+      <div style={{ position: "absolute", top: 20, right: 20, display: "flex", gap: 8, alignItems: "center" }}>
+        {showPersonaPill && (
+          <DevPersonaPill T={T} fontScale={fontScale} persona={persona} onChange={onSelectPersona} />
+        )}
         <button
           onClick={onSettings}
           aria-label="Settings"
@@ -645,6 +958,18 @@ function MenuScreen({ T, themeMode, setThemeMode, fontScale = 1, onStart, loadin
         })}
       </div>
 
+      {apiClient?.isAvailable() && (
+        <DailyCard
+          T={T}
+          fontScale={fontScale}
+          apiClient={apiClient}
+          persona={persona}
+          loading={loading}
+          onStartDaily={onStartDaily}
+          onLeaderboard={onLeaderboard}
+        />
+      )}
+
       <button
         onClick={onStats}
         style={{
@@ -660,6 +985,12 @@ function MenuScreen({ T, themeMode, setThemeMode, fontScale = 1, onStart, loadin
       >
         View statistics
       </button>
+
+      {dailyError && (
+        <div role="alert" style={{ marginTop: 14, color: T.error, fontSize: fs(13), textAlign: "center", maxWidth: 380 }}>
+          {dailyError}
+        </div>
+      )}
 
       {loading && (
         <div style={{ marginTop: 18, color: T.textMuted, fontSize: fs(13) }}>Drawing a fresh grid…</div>
@@ -1011,6 +1342,7 @@ function GameScreen(props) {
     autoCheck, setAutoCheck, cellState, padState, isGiven,
     placeNumber, clearCell, useHint, handleUndo, canUndo,
     difficulty, onMenu, onNewGame, onSettings,
+    isDaily = false, dailyOutcome = null, onRetryDailySubmit, onLeaderboard,
   } = props;
 
   const fs = (px) => Math.round(px * fontScale);
@@ -1078,7 +1410,7 @@ function GameScreen(props) {
           ← Menu
         </button>
         <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: fs(13), color: T.accent, fontWeight: 600, letterSpacing: "0.05em" }}>
-          {difficulty?.toUpperCase()}
+          {isDaily ? `DAILY · ${difficulty?.toUpperCase()}` : difficulty?.toUpperCase()}
         </div>
         <div style={{ display: "flex", gap: 4 }}>
           <button onClick={onSettings} className="iconbtn" aria-label="Settings" style={{ background: "transparent", border: "none", color: T.textMuted, fontSize: fs(14), padding: "6px 8px", borderRadius: 6 }}>
@@ -1103,20 +1435,24 @@ function GameScreen(props) {
             {formatTime(seconds)}
           </span>
         </div>
-        <div style={{ fontSize: fs(13), color: mistakes > 0 ? T.error : T.textMuted, fontFamily: "'JetBrains Mono', monospace" }}>
-          Mistakes: {mistakes}
-        </div>
-        <button
-          onClick={(e) => {
-            // Pausing isn't a click away from the board: keep the selected cell.
-            e.stopPropagation();
-            setPaused((p) => !p);
-          }}
-          className="iconbtn"
-          style={{ background: "transparent", border: `1px solid ${T.border}`, borderRadius: 6, padding: "4px 10px", fontSize: fs(13), color: T.text }}
-        >
-          {paused ? "Resume" : "Pause"}
-        </button>
+        {!isDaily && (
+          <div style={{ fontSize: fs(13), color: mistakes > 0 ? T.error : T.textMuted, fontFamily: "'JetBrains Mono', monospace" }}>
+            Mistakes: {mistakes}
+          </div>
+        )}
+        {!isDaily && (
+          <button
+            onClick={(e) => {
+              // Pausing isn't a click away from the board: keep the selected cell.
+              e.stopPropagation();
+              setPaused((p) => !p);
+            }}
+            className="iconbtn"
+            style={{ background: "transparent", border: `1px solid ${T.border}`, borderRadius: 6, padding: "4px 10px", fontSize: fs(13), color: T.text }}
+          >
+            {paused ? "Resume" : "Pause"}
+          </button>
+        )}
       </div>
 
       {/* Board. The wrapper is the flex/grid cell that owns the leftover space;
@@ -1150,7 +1486,19 @@ function GameScreen(props) {
               </button>
             </div>
           )}
-          {won && (
+          {won && isDaily && (
+            <DailyResultOverlay
+              T={T}
+              themeMode={themeMode}
+              fontScale={fontScale}
+              difficulty={difficulty}
+              outcome={dailyOutcome}
+              onRetry={onRetryDailySubmit}
+              onLeaderboard={onLeaderboard}
+              onMenu={onMenu}
+            />
+          )}
+          {won && !isDaily && (
             <div
               style={{
                 position: "absolute",
@@ -1216,7 +1564,9 @@ function GameScreen(props) {
             icon="✎"
           />
           <ToolButton className="lsg-tool-erase" T={T} fontScale={fontScale} label="Erase" onClick={clearCell} disabled={eraseDisabled} icon="⌫" />
-          <ToolButton T={T} fontScale={fontScale} label={`Hint (${hintsLeft})`} onClick={useHint} disabled={paused || hintsLeft <= 0 || !selected} icon="✺" />
+          {!isDaily && (
+            <ToolButton T={T} fontScale={fontScale} label={`Hint (${hintsLeft})`} onClick={useHint} disabled={paused || hintsLeft <= 0 || !selected} icon="✺" />
+          )}
         </div>
 
         {/* Number pad. 9 across on desktop; 5x2 on a phone, where 9 across

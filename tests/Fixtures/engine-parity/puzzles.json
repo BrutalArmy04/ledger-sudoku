@@ -1,0 +1,2587 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": "scripts/export-engine-fixtures.mjs",
+  "fixtures": [
+    {
+      "id": "easy-001",
+      "puzzle": "100000030400030070507409000803002010961008020005690380010950003600003192370004658",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "192867435486135279537429861843572916961348527725691384218956743654783192379214658",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-002",
+      "puzzle": "504000600270000950010000320000040193361809072040310805100735000003090010495180000",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "534921687278463951619578324857246193361859472942317865186735249723694518495182736",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-003",
+      "puzzle": "001007290009060701740000650870020910062000387004700500006540100420100000197030065",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "631457298259368741748291653873625914562914387914783526386549172425176839197832465",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-004",
+      "puzzle": "000060050090032746000405210005046007064071920007200030872010000603507000409600870",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "241768359598132746736495218925346187364871925187259634872914563613587492459623871",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-005",
+      "puzzle": "001074206000200010503008400200650103105000094708010052300040908040005000819320540",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "981574236476293815523168479294657183165832794738419652352741968647985321819326547",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-006",
+      "puzzle": "016800003000020164024607508403960000100582309902000000000054900090030416240106000",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "516849273879325164324617598453961827167582349982473651631754982795238416248196735",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-007",
+      "puzzle": "400509071903080000000030904300002010000006420205098760109075200027904500560800190",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "482569371973481652651237984396742815718356429245198763139675248827914536564823197",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-008",
+      "puzzle": "489173000600005709725800004570900040900504072000720050096007008050090060807002001",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "489173625613245789725869314572986143961534872348721956296417538154398267837652491",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-009",
+      "puzzle": "001035876875060392900000100000059734600074001000002008000098403300006080090043620",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "241935876875461392963287145182659734639874251457312968726598413314726589598143627",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-010",
+      "puzzle": "020806900005100006090000100536004028089570060741008309067300200900407013400690000",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "124836975375129846698745132536914728289573461741268359867351294952487613413692587",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-011",
+      "puzzle": "900000070280540301300071008060010045070000032523780906700402100602097000400100207",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "951328674287546391346971528869213745174659832523784916735462189612897453498135267",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-012",
+      "puzzle": "300810260400370000090004503040708100901650708057490006516000082009002000004500907",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "375819264462375891198264573643728159921653748857491326516937482789142635234586917",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-013",
+      "puzzle": "050000010104000600030065704000001030269308471301027000097014300500870049402009100",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "756492813124783695938165724875641932269358471341927586697214358513876249482539167",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-014",
+      "puzzle": "100520009500040082402800651685300100007650020200400060819205070300708900700010000",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "168527349593146782472893651685372194947651823231489567819235476324768915756914238",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-015",
+      "puzzle": "600005480507200100108096200704000590000000072950007000003701940401583726005040300",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "629175483547238169138496257784362591316954872952817634863721945491583726275649318",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-016",
+      "puzzle": "200810096193020080060094020000203901000079008010000263980000037500900010002051849",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "245817396193526784867394125458263971326179458719485263981642537574938612632751849",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-017",
+      "puzzle": "007900030060200507005070960408096000036420001790000024904530080802609403600000019",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "247965138369281547185374962428196375536427891791853624914532786872619453653748219",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-018",
+      "puzzle": "200900000960847130048000095613050920000000400007180056020070509154203060809010000",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "231965784965847132748321695613754928582639471497182356326478519154293867879516243",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-019",
+      "puzzle": "153280009706030005200900000509710003021040090008590040000100200017600958932004010",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "153287469796431825284965371549712683621348597378596142865179234417623958932854716",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-020",
+      "puzzle": "970100000000020970562070104800064001009001860716052000150000000607500210240617030",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "974186352381425976562379184835964721429731865716852493153298647697543218248617539",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-021",
+      "puzzle": "000680700200050000078029000942570163106240097000060020405006031701000000320005476",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "593684712214357689678129345942578163156243897837961524485796231761432958329815476",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-022",
+      "puzzle": "000508612050001009190360070035600007600030048407000903509006031812053000000810200",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "374598612256741389198362475935684127621937548487125963549276831812453796763819254",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-023",
+      "puzzle": "000321076001580203200740801057060100008050060004173980006002000000037600040605307",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "589321476471586293263749851957268134318954762624173985736812549195437628842695317",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-024",
+      "puzzle": "098100726710862900000000000002000090000005102379081040081007060930004287067008409",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "598143726713862954624759831152476398846395172379281645481927563935614287267538419",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-025",
+      "puzzle": "003500960009000410467800300050267000000004090070908651000610089392005006080009534",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "813542967529376418467891325951267843638154792274938651745613289392485176186729534",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-026",
+      "puzzle": "260304100480150900010900840071403258030807014000000030006200490140000000390040502",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "269384175487156923513972846671493258935827614824615739756238491142569387398741562",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-027",
+      "puzzle": "350080000009264007604305000010007000400006508000023016543002069068049002090600745",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "357981624189264357624375981816457293432196578975823416543712869768549132291638745",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-028",
+      "puzzle": "691352407008004000004000092907020300483579106000430000040001060002640009000790043",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "691352487278964531534817692967128354483579126125436978349281765752643819816795243",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-029",
+      "puzzle": "004070080108050709700418056006925000002000561800004030601093005050001008403000617",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "564279183128356749739418256316925874942837561875164932681793425257641398493582617",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-030",
+      "puzzle": "000300785050060030300008600703609018009074000100000976500026004038000261296400057",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "961342785854967132372518649723659418689174523145283976517826394438795261296431857",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-031",
+      "puzzle": "042030085500204000689000043010600000750193000968700004000802006026379000375401000",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "142936785537284619689517243213648597754193862968725134491852376826379451375461928",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-032",
+      "puzzle": "026040010051070430030050027080497000540106800062003100000210750070068300600700082",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "726349518851672439439851627183497265547126893962583174398214756275968341614735982",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-033",
+      "puzzle": "000580090005061380093240600008004002006810073304020058630798000080402730000100800",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "761583294245961387893247615518374962926815473374629158632798541189452736457136829",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-034",
+      "puzzle": "000050000870612000500978006326807540700240093904060020467000208150020000039100000",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "691453782873612954542978136326897541785241693914365827467539218158724369239186475",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-035",
+      "puzzle": "800915200600003400903604050020050004005460020090382605209508100500200806400100030",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "847915263652873419913624758326751984785469321194382675269538147531247896478196532",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-036",
+      "puzzle": "009300000034108009810905064608513900300280057005000030107800000406750800900426000",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "769342581534168279812975364678513942391284657245697138157839426426751893983426715",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-037",
+      "puzzle": "020030009001406285068000037206007450574093020183200700607009510009000300000041000",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "725138649931476285468925137296817453574693821183254796647389512819562374352741968",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-038",
+      "puzzle": "000074900043200750007010064060140002029063800370020000430850100980730420000002508",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "251674983643289751897315264568147392129563847374928615432856179985731426716492538",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-039",
+      "puzzle": "000218050000063100143700080360901045802640397590380600000890010020006000900504000",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "679218453258463179143759286367921845812645397594387621736892514425176938981534762",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "easy-040",
+      "puzzle": "697000008054980360002107900008601040460073001019000870070500610280000430000020089",
+      "clueCount": 38,
+      "solutionCount": 1,
+      "solution": "697435128154982367832167954728691543465873291319254876973548612286719435541326789",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Easy"
+    },
+    {
+      "id": "medium-001",
+      "puzzle": "470903000201600470603000000009002034000500200802090067040030080387009000000006049",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "478923156291685473653147928569712834734568291812394567946231785387459612125876349",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-002",
+      "puzzle": "074001030100040000860090714503076000600300000000005043401007000000008560206100408",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "974861235135742896862593714543976182628314957719285643481657329397428561256139478",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-003",
+      "puzzle": "420000508869053072000000100084001005000720009097400080018600020073002000000009010",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "421976538869153472735284196284391765156728349397465281518647923973812654642539817",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-004",
+      "puzzle": "306102000040005367708400200800613075000700600003009000005804700007390500000000002",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "396172458142985367758436219824613975519748623673259184965824731287391546431567892",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-005",
+      "puzzle": "360041009000005000024870006000000098012008000789600200400902700070100905051080000",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "365241879897365412124879536643527198512498367789613254436952781278136945951784623",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-006",
+      "puzzle": "340009201000001509601003008030000000450096000170040000000007015000624903803900007",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "345789261782461539691253748236578194458196372179342856924837615517624983863915427",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-007",
+      "puzzle": "000000080098000230000027000280035007000100806009200000850400003907001608310780052",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "562913784798564231143827569281635497435179826679248315856492173927351648314786952",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-008",
+      "puzzle": "700080000800005900049000080000060190108070300300500420000019042030654000904008053",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "721986534863245971549137286452863197198472365376591428685319742237654819914728653",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-009",
+      "puzzle": "046000050090000320000006400008004060000000984000780000009231640824070130010490500",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "346912857591847326287356491938124765172563984465789213759231648824675139613498572",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-010",
+      "puzzle": "060000000070500108030621070009006051007014906006000040000307514600009000041200600",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "165478329274593168938621475489736251527814936316952847892367514653149782741285693",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-011",
+      "puzzle": "003400205054370080700080001090200003037059000615004029000040100040703500300000000",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "863491275154372986729586341498217653237659814615834729576948132941723568382165497",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-012",
+      "puzzle": "040070000903000148500001907620010080000200006000049210080090600350002700000030851",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "148973562973526148562481937625317489419258376837649215784195623351862794296734851",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-013",
+      "puzzle": "040700000398200000000381042030548207021900504500002300000650000000410000009000076",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "142795638398264751675381942936548217721936584584172369817659423263417895459823176",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-014",
+      "puzzle": "005900700207860050346070002402610000018050007063009400000107000000005041000400005",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "185942736297863154346571982472618593918354267563729418654137829739285641821496375",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-015",
+      "puzzle": "400009800050087214207514000045000926730100000000005000920003008300050000500060009",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "413629857659387214287514693145738926732196485896245371921473568368951742574862139",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-016",
+      "puzzle": "007000921209706050000100003500081009401005082908000300685403007002000000000502000",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "367854921219736854854129763536281479471395682928647315685413297142978536793562148",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-017",
+      "puzzle": "000700600810000097070096300900070062100058739050002480000509000500803000030007800",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "392781645816345297475296318983174562124658739657932481748569123561823974239417856",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-018",
+      "puzzle": "052006080600500003831000090396004010005600304000003006028030409003040008000700030",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "452396781679581243831427695396254817185679324247813956728135469563942178914768532",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-019",
+      "puzzle": "000007095000004708300000612801006040490300506000042300003000067000790000758063000",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "186237495529614738347859612831576249492381576675942381913425867264798153758163924",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-020",
+      "puzzle": "490000002030500140210000000000620075004300001503000060000406900947035608000008204",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "495163782738592146216847593189624375674359821523781469852416937947235618361978254",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-021",
+      "puzzle": "070008050004090038080200700000504900027369580100082600000000100259870000600000005",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "972138456514697238386245719863514927427369581195782643738456192259871364641923875",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-022",
+      "puzzle": "094000070000190300000740965325000000017506000000000057801000090700430508950000704",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "294653871576198342138742965325917486417586239689324157841275693762439518953861724",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-023",
+      "puzzle": "206300780300000600050679000068142009900056000100700046000007908000020000070508030",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "296314785347285691851679423768142359934856217125793846512437968683921574479568132",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-024",
+      "puzzle": "094503710000000080517000040150006007008100053000005200000010020972000034601030500",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "894563712326741985517892346153426897268179453749385261435917628972658134681234579",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-025",
+      "puzzle": "073050600000000700800039000080503000107492006090000510000370005018005400005120807",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "973251648521846739864739251486513972157492386392687514249378165718965423635124897",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-026",
+      "puzzle": "080570100600200980400800005300702009008060504700090000000000450802010796090000320",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "289576143653241987471839265364752819928163574715498632136927458842315796597684321",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-027",
+      "puzzle": "070908600009073040100040970017406059400000060900507004000000805060800710002000006",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "574918623689273541123645978217486359458139267936527184741362895365894712892751436",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-028",
+      "puzzle": "090072800500000000478519200005001300010850047000000000800030021057000003120060095",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "691372854532486179478519236745291368216853947389647512864935721957124683123768495",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-029",
+      "puzzle": "070004200030869070401007080010000960007490132009000000000010000790500000046078503",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "978134256532869471461257389214783965687495132359621847825316794793542618146978523",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-030",
+      "puzzle": "080072043000000070001369002000010000150036420400290005000000760090154038000080090",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "986572143532841976741369852269415387158736429473298615815923764697154238324687591",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-031",
+      "puzzle": "040000095080700046750062381506000009007000010000016000078600000300005020205073100",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "642138795183759246759462381516287439837594612924316578478621953361945827295873164",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-032",
+      "puzzle": "020003601007100490600204003000000000830400900952800000061308500000020087090001036",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "429783651387165492615294873174952368836417925952836714261378549543629187798541236",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-033",
+      "puzzle": "060007090500031742000900600000170259000300008070050000200010480038064900004002030",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "163427895589631742427985613346178259952346178871259364295713486738564921614892537",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-034",
+      "puzzle": "328007109000800020400090000009004067703520004800000200000208070030471005080030600",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "328647159971853426456192738219384567763529814845716293594268371632471985187935642",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-035",
+      "puzzle": "513006790489072000200000008000050009000009865700008200000031400070085320802000000",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "513846792489572613267193548628354179341729865795618234956231487174985326832467951",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-036",
+      "puzzle": "003705604050320071010008030605001020100030807900207000309000000060809000500460000",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "293715684856324971417698235675981423124536897938247156349172568761859342582463719",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-037",
+      "puzzle": "490760000002500000800030164700095006080300010000806200008000001000910380907400605",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "491768532362541978875239164723195846586324719149876253238657491654912387917483625",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-038",
+      "puzzle": "100490000000030080400705190859000706200000908604002000001270060500819000007600002",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "132498675795136284468725193859341726213567948674982351381274569526819437947653812",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-039",
+      "puzzle": "010090000049130002700205310000503007005420001200700400020950000000070005401360070",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "312697584549138762786245319164583297975426831238719456827951643693874125451362978",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "medium-040",
+      "puzzle": "002000090560007280070020064050016009907000500080903072000001657000040000000070148",
+      "clueCount": 32,
+      "solutionCount": 1,
+      "solution": "342168795569437281871529364254716839937284516186953472423891657718645923695372148",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Medium"
+    },
+    {
+      "id": "hard-001",
+      "puzzle": "070015004000009010004362900300500271000000000200000300007106000013040096600050000",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "972815634836479512154362987369584271781623459245791368497136825513248796628957143",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-002",
+      "puzzle": "906000120205000097740000000001003700000010300000025800180300005000050001079800003",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "936574128215638497748192536451983762827416359693725814182349675364257981579861243",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-003",
+      "puzzle": "019003070000405980005010060090002107500000002200000800040807000108009000003100500",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "819263475326475981475918263694582137587391642231746859942857316158639724763124598",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-004",
+      "puzzle": "100060003000008625700020040002500060045080070030090582080040000000200000000000236",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "128465793394718625756923148812537469945682371637194582281346957563279814479851236",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-005",
+      "puzzle": "065418030000009000830600090010200300500080001008790060000000600650007019100000000",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "965418237271539846834672195719265384526384971348791562497153628653827419182946753",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-006",
+      "puzzle": "100000400002000001300010087900601800200300109014920000008006900000050000060100302",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "175892436842763591396514287953671824287345169614928753728436915431259678569187342",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-007",
+      "puzzle": "900060100780910040000400900014800000007090000000000370600002094020080050039070200",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "942765138786913542153428967314857629267391485598246371675132894421689753839574216",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-008",
+      "puzzle": "070900002000405007005000000500809006063000000820516004000380000700000001306200540",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "174963852638425917295178463541839726963742185827516394452381679789654231316297548",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-009",
+      "puzzle": "800090000000004300000100792005000800002810960301000407000000009000278003100960070",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "826397514917524386453186792695742831742813965381659427278431659569278143134965278",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-010",
+      "puzzle": "000000900000096000400000783080203070001000368093500024530702000002000000900300400",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "825437916317896245469125783684213579251974368793568124538742691142659837976381452",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-011",
+      "puzzle": "150270000703000129204000070040900500008700960009000008030005000067408000000000080",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "156279843783546129294813675642981537318754962579362418831625794967438251425197386",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-012",
+      "puzzle": "120000943060200000000003000090302600050600800040090005009001080006000100402805700",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "128576943364289517975413268891352674253647891647198325539721486786934152412865739",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-013",
+      "puzzle": "000800006020030940450060103507000604009058200003000790000540000000007002900001000",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "391874526726135948458962173517329684649758231283416795172543869835697412964281357",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-014",
+      "puzzle": "100073002080000004000000917701600590000900703002387100800002000500000800300050000",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "195473682687291354243568917731624598468915723952387146879132465526749831314856279",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-015",
+      "puzzle": "080000007960700080170020009400000000790835010000901700540000000038010000009600008",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "382196547964753281175428639451267893796835412823941765547389126638512974219674358",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-016",
+      "puzzle": "000000401600090370000010020107006090040000000296050000008500207020804003700003005",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "879632451612495378453718629187346592345289716296157834938561247521874963764923185",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-017",
+      "puzzle": "293070006700903005006000000000407003308000000410000000000046900009300560000850401",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "293175846784963215156284379965427183328691754417538692531746928849312567672859431",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-018",
+      "puzzle": "007000005050301200000002080030060790900500600064000000000905000500080001040106538",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "327698145658341279491752386135864792982537614764219853813925467576483921249176538",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Pairs",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-019",
+      "puzzle": "051700409000206305000900210100609030007000048030002050360000100510000000700000000",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "251738469479216385683945217145689732927153648836472951368527194512394876794861523",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-020",
+      "puzzle": "040000020002000000700890063904063008380040000020700004000306500000187602000000070",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "849635127632471985751892463914263758387549216526718394178326549495187632263954871",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Pairs",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-021",
+      "puzzle": "678130050043005000501062000000090700000483600030000000005000090000049001100000240",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "678134952243975168591862473814296735752483619936517824485721396327649581169358247",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-022",
+      "puzzle": "200801000008500720000200510007058400000000070060002000305107004000000090049306005",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "253871649418569723976243518197658432532914876864732951385197264621485397749326185",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-023",
+      "puzzle": "000098200200007481800500790300000020009600004000210060006000000400020007030076040",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "647198253295367481813542796361754928529683174784219365976435812458921637132876549",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Pairs",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-024",
+      "puzzle": "000090670043070000800000350090200700070001082000760500419087200050000000000050006",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "521893674943576128867412359198245763675931482234768591419687235356129847782354916",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-025",
+      "puzzle": "000001200500000006000050480001000932040029500002007108005316000300000000710804000",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "438761259529483716167952483671548932843129567952637148295316874384275691716894325",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-026",
+      "puzzle": "060008472010000896000600000030005020700000904908002000302500000051009000000023100",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "569318472413257896287694351136945728725836914948172563372581649851469237694723185",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-027",
+      "puzzle": "010002009057090000000150078001004500000000003396007140069000000003079005000000490",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "618742359257893614934156278821934567475261983396587142569428731143679825782315496",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-028",
+      "puzzle": "006024190590000003010907000070060020005030000000509400000293810900070300000800000",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "786324195594618273213957684379461528845732961621589437457293816968175342132846759",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-029",
+      "puzzle": "341000000000000000000804700030009050006040070004587906050010200100000890670058000",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "341725689782691543965834721837169452596342178214587936458913267123476895679258314",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-030",
+      "puzzle": "700021000030000600060030812506000000000000100480000060140800306070050900000043280",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "758621439231984675964537812516398724327465198489712563142879356873256941695143287",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-031",
+      "puzzle": "003000000086004020000106008000942300308010405700300000609070210000000000040061003",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "513728649986534721472196538165942387328617495794385162659873214231459876847261953",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-032",
+      "puzzle": "090100036000500040300067019009000100080000090060008004004309000010056002256000000",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "798142536621593847345867219439275168182634795567918324874329651913756482256481973",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Pairs",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-033",
+      "puzzle": "900070080702605000000380004000702503630400210050100060000000000508000046000004900",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "943271685782645139165389724814762593639458217257193468491536872528917346376824951",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-034",
+      "puzzle": "000000100070000900905000708000300042830004500400500670000050000000730065582401000",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "243897156678125934915643728759316842836274519421589673367952481194738265582461397",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-035",
+      "puzzle": "000090800430000075510000000970000008000004060040010900100300004024109680003460000",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "267593841439681275518742396975236418381974562642815937196328754724159683853467129",
+      "logicalSolved": true,
+      "techniques": [
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-036",
+      "puzzle": "000000010900007300504200000000020100705100900000708406209360005400079200107000000",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "632984517918657324574213698896425173745136982321798456289361745453879261167542839",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-037",
+      "puzzle": "020501079060700038900000052000260000032100000600890020000006300000080014804000000",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "428531679165729438973648152789263541532174896641895723297416385356987214814352967",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-038",
+      "puzzle": "500000000120534090000000080009003700010086000307090008031600520080207040040000000",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "596871432128534697473962185859123764214786953367495218731648529985217346642359871",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-039",
+      "puzzle": "000005007600020100021000000060714008000080501070000042090506710456000000000800050",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "389165427647328195521497863265714938934682571178953642892536714456271389713849256",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "hard-040",
+      "puzzle": "000060720070030009490500060206080005900003004003000090050107000000005040320006500",
+      "clueCount": 28,
+      "solutionCount": 1,
+      "solution": "135964728678231459492578163246789315917653284583412697854127936761395842329846571",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Hard"
+    },
+    {
+      "id": "expert-001",
+      "puzzle": "000470009000860570004010030030500000000200007590700000700000302000050060610000000",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "365472189921863574874915236437596821186234957592781643759648312243159768618327495",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-002",
+      "puzzle": "090000050005001800010906000020740100600000000000010073000000000040092017900005030",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "296384751435271896718956324329748165671523948854619273162437589543892617987165432",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Pairs",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-003",
+      "puzzle": "703500000090000070000031000026000000000600900500000203000008004800900050005246080",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "783569421691482375452731896926317548348625917517894263279158634864973152135246789",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Pairs",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-004",
+      "puzzle": "005700400060090000000000920000620040000008000003957200500082190406000000080000700",
+      "clueCount": 25,
+      "solutionCount": 1,
+      "solution": "925713468864295317371864925798621543152348679643957281537482196416579832289136754",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Pairs",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-005",
+      "puzzle": "400060007009340082000080390520900400900700050000000000060008000000000970004000001",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "438269517159347682672581394527913468986724153341856729763198245815432976294675831",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-006",
+      "puzzle": "591080070800004005070000000400210560000000008006000000760001009000000800000609040",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "591386274823174695674925183439218567157463928286597431762841359945732816318659742",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Pairs",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-007",
+      "puzzle": "080700000190000050000000100040020000000005061800004300024007090900500004300800500",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "283751946196438257475296183649123875732985461851674329524317698918562734367849512",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single",
+        "Pointing Pairs"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-008",
+      "puzzle": "100000053039700600000045100000000000000000504060800207010000000700280000905000032",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "124968753539712648678345129857429361291637584463851297312594876746283915985176432",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-009",
+      "puzzle": "304020000000000080907001060200000400000930107500480030009640000002070005000000000",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "364829571125764389987351264273516498846932157591487632719645823632178945458293716",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-010",
+      "puzzle": "040061500070000200003070006000350000002008000010002700000600075590000000601000020",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "249861537876435291153279846784356912962718354315942768428693175597124683631587429",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-011",
+      "puzzle": "000056009025009680000100000070000004002301700800400100001060000900080002080004000",
+      "clueCount": 25,
+      "solutionCount": 1,
+      "solution": "714856239325749681698132547173628954452391768869475123241963875936587412587214396",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-012",
+      "puzzle": "002004000000000405103050090200007036070000010501600000000000360618005000307800000",
+      "clueCount": 26,
+      "solutionCount": 1,
+      "solution": "752964183869731425143258697284517936976483512531692874425179368618325749397846251",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-013",
+      "puzzle": "530000709700040005000020030807000600000105000005078000200000003600090207980000000",
+      "clueCount": 25,
+      "solutionCount": 1,
+      "solution": "532681749716943825498527136847239651329165478165478392274856913651394287983712564",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Pairs",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-014",
+      "puzzle": "020010000100587000000000580069000000080000032510700800090801000000090020000004090",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "825916374143587269976342581369428715487165932512739846294871653751693428638254197",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Pairs",
+        "Naked Single",
+        "Pointing Pairs"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-015",
+      "puzzle": "001004009509000030024000070000067900082000000070020046000390007000000005400500000",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "731254689569718234824639571143867952682945713975123846258391467397486125416572398",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-016",
+      "puzzle": "005000700000300800906480001000802100060930000030000002100000008000000000009048067",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "385216749417395826926487531594862173762931485831754692143679258678523914259148367",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-017",
+      "puzzle": "036000080570000000801003002000580000007000500009020001002900006300070000040060003",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "236749185574812369891653742423581697187396524659427831712938456365274918948165273",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-018",
+      "puzzle": "700240001092300050060000003070098000000000020000002000309000600000520000180037000",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "753246981492381756861975243276198534514763829938452167329814675647529318185637492",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-019",
+      "puzzle": "300000400000206308000000020008009003040062500010500090680000000400070006190080040",
+      "clueCount": 26,
+      "solutionCount": 1,
+      "solution": "329817465574296318861354927258149673943762581716538294687425139432971856195683742",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-020",
+      "puzzle": "800000000040000100090706000000080360000300091600000284070510002080009007001008040",
+      "clueCount": 26,
+      "solutionCount": 1,
+      "solution": "862145973745893126193726458219487365458362791637951284976514832584239617321678549",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-021",
+      "puzzle": "500300718000000302090001000059004000260000070000210003005000409006900081000008000",
+      "clueCount": 26,
+      "solutionCount": 1,
+      "solution": "524369718618457392793821645359784126261593874847216953185672439476935281932148567",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Pairs",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-022",
+      "puzzle": "030006900000801000000000200000600043000057800940000007007200060460700000398000070",
+      "clueCount": 25,
+      "solutionCount": 1,
+      "solution": "734526918259841736186973254871692543623457891945318627517284369462739185398165472",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-023",
+      "puzzle": "010290000070000006040500701009048600100006000004900000006009000003071800000000005",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "618297543375184296942563781539748612187326954264915378826459137453671829791832465",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-024",
+      "puzzle": "000040072002010000078200006100000800020500000746023000000004010600000050503000000",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "351648972962317485478295136135469827829571364746823591287954613694132758513786249",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-025",
+      "puzzle": "040009300010500096000720004030201005007000060009000000000600003000000010000038702",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "645189327712543896398726154836291475127354968459867231974612583283475619561938742",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Pairs",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-026",
+      "puzzle": "100006007080093000000800200008057300070209010000000000430000060720000054000000009",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "193426587287593641564871293948157326375269418612384975439715862726938154851642739",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-027",
+      "puzzle": "050006090009300147000070000000000359091500002000000000800004010003800060005930000",
+      "clueCount": 25,
+      "solutionCount": 1,
+      "solution": "357146298269385147184279536426718359791563482538492671872654913943821765615937824",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-028",
+      "puzzle": "860500000510030000070089000900320000000004081000750300000010590000000740050070000",
+      "clueCount": 25,
+      "solutionCount": 1,
+      "solution": "862547913519236874374189625986321457735694281241758369627413598193865742458972136",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-029",
+      "puzzle": "030608070008400001000200000005000203000030700000509080041700000700006008090050060",
+      "clueCount": 25,
+      "solutionCount": 1,
+      "solution": "134698572268475931579213846485167293926834715317529684641782359753946128892351467",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-030",
+      "puzzle": "008000060100800000002740900320000500000057084000309000000036000000900010089000070",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "748593162193862745562741938327684591916257384854319627271436859435978216689125473",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-031",
+      "puzzle": "106008050004000003050920060849000000003000000000350089090704600000080000000100000",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "136478952924615873758923164849267531513849726672351489295734618461582397387196245",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-032",
+      "puzzle": "005098300000000060000000925000000030107080000093170600361000000000710050000230000",
+      "clueCount": 25,
+      "solutionCount": 1,
+      "solution": "625498317739521864418367925856942731147683592293175648361854279982716453574239186",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-033",
+      "puzzle": "082000319500000700094010000040060050000008670000000000030250006600300000800900000",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "782645319561839742394712865948167253253498671176523498437251986619384527825976134",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-034",
+      "puzzle": "500001009007080000000452708301000040000006030650000100400000000009025000105000007",
+      "clueCount": 25,
+      "solutionCount": 1,
+      "solution": "586731429247689351913452768321578946794216835658943172462197583879325614135864297",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-035",
+      "puzzle": "000040128020600005000005060060000000204000000009003501780300006000009000093000200",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "536947128428631975917825364361594782254178639879263541785312496642759813193486257",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-036",
+      "puzzle": "001200003005001260600940050200800007003500000080000000900000000100009320008060700",
+      "clueCount": 25,
+      "solutionCount": 1,
+      "solution": "841256973395781264672943851269814537713592486584637192937128645156479328428365719",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Pairs",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-037",
+      "puzzle": "000010240020070003000048070007000000100080090003096400000000009001000000708005026",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "579613248824579613316248975947352861165784392283196457452861739631927584798435126",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-038",
+      "puzzle": "005040000470002006000005010000920050004070000080000004063007000240003090908201000",
+      "clueCount": 26,
+      "solutionCount": 1,
+      "solution": "815649273479132586326785419631924758594378162782516934163497825247853691958261347",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-039",
+      "puzzle": "300000000000005006006200001900007603000300090020640800705004020000090004000500709",
+      "clueCount": 25,
+      "solutionCount": 1,
+      "solution": "342916587819475236576238941954827613687351492123649875795164328268793154431582769",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "expert-040",
+      "puzzle": "124000000000005800000160400070080602008006753010000080000702000001000090050030000",
+      "clueCount": 25,
+      "solutionCount": 1,
+      "solution": "124879536936425871587163429375984612498216753612357984843792165261548397759631248",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Expert"
+    },
+    {
+      "id": "master-001",
+      "puzzle": "000004500640100000000700090001002000054006300060003210100000402005049000006300008",
+      "clueCount": 26,
+      "solutionCount": 1,
+      "solution": "918234576647195823532768194381572649254916387769483215193857462825649731476321958",
+      "logicalSolved": false,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single",
+        "Pointing Pairs"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-002",
+      "puzzle": "900000100000600007000002090030006200040070000002800700000004008023590000109000004",
+      "clueCount": 23,
+      "solutionCount": 1,
+      "solution": "976435182214689357358712496837946215541273869692851743765124938423598671189367524",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-003",
+      "puzzle": "800000060003004010450009802000300600000090001009602000000210034500000000002000086",
+      "clueCount": 25,
+      "solutionCount": 1,
+      "solution": "891527463723864915456139872245371698637498251189652347978216534564783129312945786",
+      "logicalSolved": false,
+      "techniques": [
+        "Hidden Single",
+        "Naked Pairs",
+        "Naked Single",
+        "Pointing Pairs"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-004",
+      "puzzle": "000702900050090000000000400200640007800000300500079010000050006013000080000010090",
+      "clueCount": 23,
+      "solutionCount": 1,
+      "solution": "164782935352491678978536421291643857847125369536879214729358146413967582685214793",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Pairs",
+        "Naked Single"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-005",
+      "puzzle": "300000800006050000009300000600700041000030906050008000210500679000000002000100000",
+      "clueCount": 23,
+      "solutionCount": 1,
+      "solution": "341267895726859134589341267638792541172435986954618723213584679865973412497126358",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Pairs",
+        "Naked Single"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-006",
+      "puzzle": "003000002704000009020807000007000950081000200000960800008053000000000000500190007",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "813549762754326189629817435267481953981735246435962871178253694392674518546198327",
+      "logicalSolved": false,
+      "techniques": [
+        "Hidden Single",
+        "Naked Pairs",
+        "Naked Single",
+        "Pointing Pairs"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-007",
+      "puzzle": "006045700400000620030700400070080050010300200600500070260009004040000000000008500",
+      "clueCount": 26,
+      "solutionCount": 1,
+      "solution": "126945783457813629938726415374281956519367248682594371265179834843652197791438562",
+      "logicalSolved": false,
+      "techniques": [
+        "Hidden Single",
+        "Naked Pairs",
+        "Naked Single",
+        "Pointing Pairs"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-008",
+      "puzzle": "090013020600200000003009040079000001000001200000000600040800000507000000018004930",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "495613827681247359723589146379426581864951273152378694946835712537192468218764935",
+      "logicalSolved": false,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-009",
+      "puzzle": "000000600000001059090640300200305400000020000509004000000030097006000030004000010",
+      "clueCount": 23,
+      "solutionCount": 1,
+      "solution": "728953641643281759195647382261395478437128965589764123812436597976512834354879216",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-010",
+      "puzzle": "000270800003010060090000050000050001070006080042000000006900502000680000001000030",
+      "clueCount": 23,
+      "solutionCount": 1,
+      "solution": "614275893853419267297863154368754921179326485542198376786931542435682719921547638",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-011",
+      "puzzle": "500800000003007009080060070008601000040200500300000400005100006070900120802000000",
+      "clueCount": 25,
+      "solutionCount": 1,
+      "solution": "527819634463527819189364275258641397746293581391758462935182746674935128812476953",
+      "logicalSolved": false,
+      "techniques": [
+        "Hidden Single",
+        "Naked Pairs",
+        "Pointing Pairs"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-012",
+      "puzzle": "700000054061000000002005300100000007000400030000000900006030100038700406900008000",
+      "clueCount": 23,
+      "solutionCount": 1,
+      "solution": "793186254561324789842975361125893647679412835384567912456239178238751496917648523",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Pairs",
+        "Naked Single"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-013",
+      "puzzle": "000000000000903100308000006410520008060000002000010050207000000100005420040009080",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "951762843624983175378451296419527368865394712732618954287146539196835427543279681",
+      "logicalSolved": false,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single",
+        "Pointing Pairs"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-014",
+      "puzzle": "060704000800002009000030000002009000000000015500000206020000540305080600600023008",
+      "clueCount": 25,
+      "solutionCount": 1,
+      "solution": "163794852854162739279835164412659387936278415587341296728916543395487621641523978",
+      "logicalSolved": false,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single",
+        "Pointing Pairs"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-015",
+      "puzzle": "470900050009402600280060090010620009000008400000005010000010500020000000040000082",
+      "clueCount": 26,
+      "solutionCount": 1,
+      "solution": "476931258159482637283567194514623879637198425892745316768219543325874961941356782",
+      "logicalSolved": false,
+      "techniques": [
+        "Hidden Single",
+        "Naked Pairs"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-016",
+      "puzzle": "200000670670800509001000000000000000090000800000004731010270000000900006025000040",
+      "clueCount": 23,
+      "solutionCount": 1,
+      "solution": "289451673674832519351769482147386295593127864862594731416273958738945126925618347",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-017",
+      "puzzle": "000000000700006020020090000001530072004007010006800009040000900080005700000070008",
+      "clueCount": 23,
+      "solutionCount": 1,
+      "solution": "168452397739186524425793186891534672254967813376821459647218935982345761513679248",
+      "logicalSolved": false,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single",
+        "Pointing Pairs"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-018",
+      "puzzle": "000000000100700060002600050019070000000038007400200000000506809078090004006000100",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "863952741154783962792614358319475286625138497487269513231546879578391624946827135",
+      "logicalSolved": false,
+      "techniques": [
+        "Hidden Single",
+        "Naked Pairs",
+        "Naked Single"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-019",
+      "puzzle": "080600000600007809070002000000100400500040600001870050009000500400000700100090380",
+      "clueCount": 25,
+      "solutionCount": 1,
+      "solution": "985614237612537849374982165863159472597243618241876953739468521458321796126795384",
+      "logicalSolved": false,
+      "techniques": [
+        "Hidden Single",
+        "Naked Pairs",
+        "Naked Single"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-020",
+      "puzzle": "000000001000000072800061000004107000052900000100600500390000200000090300020700004",
+      "clueCount": 23,
+      "solutionCount": 1,
+      "solution": "263475981415389672879261435934157826652948713187623549396814257741592368528736194",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-021",
+      "puzzle": "000019004006030000580000021000063008090050400700002500003900750000000000000000600",
+      "clueCount": 23,
+      "solutionCount": 1,
+      "solution": "327519864146238975589674321451763298692851437738492516813946752265387149974125683",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-022",
+      "puzzle": "495020000000006050023008000001002400000180000270000009000000860000060047008007900",
+      "clueCount": 25,
+      "solutionCount": 1,
+      "solution": "495723618187496352623518794851972436936184275274635189749251863312869547568347921",
+      "logicalSolved": false,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single",
+        "Pointing Pairs"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-023",
+      "puzzle": "000000000900460005000900402009050200050082000082000000600001000000000874070008300",
+      "clueCount": 23,
+      "solutionCount": 1,
+      "solution": "543827691921463785867915432719354268356182947482679153638741529195236874274598316",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-024",
+      "puzzle": "000001000100900002070250604005370000000000400980000000001020009500690000600107025",
+      "clueCount": 26,
+      "solutionCount": 1,
+      "solution": "256741938148936572379258614415379286762815493983462157831524769527693841694187325",
+      "logicalSolved": false,
+      "techniques": [
+        "Hidden Single",
+        "Naked Pairs",
+        "Pointing Pairs"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-025",
+      "puzzle": "601230000000000000308005000000410000100009020007000006000500072500004900493100000",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "641238759759641283328975614235416897164789325987352146816593472572864931493127568",
+      "logicalSolved": false,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-026",
+      "puzzle": "030000000020409080000080500400000003000900167500002000800603900003000700060041000",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "738215649625479381914386572491867253382954167576132498857623914143598726269741835",
+      "logicalSolved": false,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single",
+        "Pointing Pairs"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-027",
+      "puzzle": "000000804409051300050030000000000200605003000183900000010000000000680092000092000",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "371269854469851327258437619794518236625743981183926745912375468537684192846192573",
+      "logicalSolved": false,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single",
+        "Pointing Pairs"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-028",
+      "puzzle": "600010007480060000000400500090000040000250600030900005009000000800000920041300000",
+      "clueCount": 23,
+      "solutionCount": 1,
+      "solution": "652813497487569312913427568598736241174258639236941785329685174865174923741392856",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-029",
+      "puzzle": "012700000000000280300400005050008000006000000004200900090000700080300062001002004",
+      "clueCount": 23,
+      "solutionCount": 1,
+      "solution": "512783649749156283368429175953618427126947358874235916295864731487391562631572894",
+      "logicalSolved": false,
+      "techniques": [
+        "Hidden Single",
+        "Pointing Pairs"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-030",
+      "puzzle": "090000700040007100700006098000012000230000009000350010000009003460100000870060000",
+      "clueCount": 25,
+      "solutionCount": 1,
+      "solution": "596821734348597126712436598654912387231678459987354612125749863469183275873265941",
+      "logicalSolved": false,
+      "techniques": [
+        "Hidden Single",
+        "Naked Pairs",
+        "Naked Single",
+        "Pointing Pairs"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-031",
+      "puzzle": "900050400000008000100003090000800670020075040000006020000000500306090002000010003",
+      "clueCount": 23,
+      "solutionCount": 1,
+      "solution": "968251437734968251152743896413829675629175348875436129291387564386594712547612983",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-032",
+      "puzzle": "000000007005000020000100560900500300100009000000006280816020070000900005007000000",
+      "clueCount": 22,
+      "solutionCount": 1,
+      "solution": "281653497635794128479182563962578341148239756753416289816325974324967815597841632",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single",
+        "Pointing Pairs"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-033",
+      "puzzle": "007000030900020000012700400801000007004900000500002090005003008000008000009004071",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "457689132938421756612735489891346527264957813573812694145273968726198345389564271",
+      "logicalSolved": false,
+      "techniques": [
+        "Hidden Single",
+        "Pointing Pairs"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-034",
+      "puzzle": "200009700000400080000050140000000305000700060980020000800690000070001000010000050",
+      "clueCount": 22,
+      "solutionCount": 1,
+      "solution": "254189736391476582768253149147968325523714968986325471835697214672541893419832657",
+      "logicalSolved": false,
+      "techniques": [
+        "Hidden Single",
+        "Naked Pairs",
+        "Naked Single",
+        "Pointing Pairs"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-035",
+      "puzzle": "000006008502900130300007000630000000001050004005000000100400903960080000004010000",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "419536728572948136386127495638274519291653874745891362157462983963785241824319657",
+      "logicalSolved": false,
+      "techniques": [
+        "Hidden Single",
+        "Naked Pairs",
+        "Naked Single"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-036",
+      "puzzle": "096000003020900001000001060002003000700046050040090870000002000050300090007000000",
+      "clueCount": 23,
+      "solutionCount": 1,
+      "solution": "196524783823967541475831269562783914789146352341295876918672435254318697637459128",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-037",
+      "puzzle": "070000000001003005000502000060000052040900000803040000600100000000030806180000900",
+      "clueCount": 22,
+      "solutionCount": 1,
+      "solution": "578614239421893765396572148967381452245967381813245697639128574752439816184756923",
+      "logicalSolved": true,
+      "techniques": [
+        "Hidden Single",
+        "Naked Single"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-038",
+      "puzzle": "900020000060000981108600050600200800004030010000007200000000040800004109700002008",
+      "clueCount": 26,
+      "solutionCount": 1,
+      "solution": "935821476462753981178649352697215834524938617381467295219586743856374129743192568",
+      "logicalSolved": false,
+      "techniques": [
+        "Hidden Single",
+        "Pointing Pairs"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-039",
+      "puzzle": "050002970300009000200700060013008000000495000400000000820050419060000800000000600",
+      "clueCount": 25,
+      "solutionCount": 1,
+      "solution": "156342978378569241249781365613278594782495136495136782827653419564917823931824657",
+      "logicalSolved": false,
+      "techniques": [
+        "Hidden Single",
+        "Naked Pairs",
+        "Naked Single",
+        "Pointing Pairs"
+      ],
+      "difficulty": "Master"
+    },
+    {
+      "id": "master-040",
+      "puzzle": "006003050000900007300400109700015000050000800000006040000002001060004370008070000",
+      "clueCount": 24,
+      "solutionCount": 1,
+      "solution": "976123458214958637385467129743815296652749813891236745437692581169584372528371964",
+      "logicalSolved": false,
+      "techniques": [
+        "Hidden Single",
+        "Pointing Pairs"
+      ],
+      "difficulty": "Master"
+    }
+  ]
+}

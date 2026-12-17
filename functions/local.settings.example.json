@@ -1,0 +1,21 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated",
+    "BlobStorage__ConnectionString": "UseDevelopmentStorage=true",
+    "PuzzleBankSchedule": "0 */30 * * * *",
+    "PuzzleBank__TargetPerDifficulty": "20",
+    "PuzzleBank__RotatePerRun": "5",
+    "PuzzleBank__MaxGenerationsPerRun": "500",
+    "PuzzleBank__CreateContainers": "true",
+    "DailyPuzzleSchedule": "0 5 * * * *",
+    "DailyPuzzle__Difficulty": "Hard",
+    "DailyPuzzle__CreateContainer": "true",
+    "ServiceBus__fullyQualifiedNamespace": "<your-namespace>.servicebus.windows.net",
+    "AzureWebJobs.ProcessGameResult.Disabled": "true"
+  },
+  "ConnectionStrings": {
+    "DefaultConnection": "Server=(localdb)\\MSSQLLocalDB;Database=LedgerSudokuDev;Trusted_Connection=True;Encrypt=False"
+  }
+}

@@ -11,7 +11,7 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "electron:dev": "concurrently -k \"vite\" \"wait-on tcp:5173 && cross-env NODE_ENV=development electron .\"",
+    "electron:dev": "concurrently -k \"vite\" \"wait-on tcp:5173 && cross-env NODE_ENV=development LEDGER_API_URL=http://localhost:5100 electron .\"",
     "electron:build": "vite build && node scripts/fix-electron-html.cjs && electron-builder",
     "dist:win": "vite build && node scripts/fix-electron-html.cjs && electron-builder --win --x64",
     "dist:linux": "vite build && node scripts/fix-electron-html.cjs && electron-builder --linux",

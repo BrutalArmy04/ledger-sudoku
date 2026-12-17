@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/api/">
+    <Project Path="api/LedgerSudoku.Api.csproj" />
+  </Folder>
+  <Folder Name="/functions/">
+    <Project Path="functions/LedgerSudoku.Functions.csproj" />
+  </Folder>
+  <Folder Name="/shared/">
+    <Project Path="shared/LedgerSudoku.Core/LedgerSudoku.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LedgerSudoku.Tests.csproj" />
+  </Folder>
+</Solution>

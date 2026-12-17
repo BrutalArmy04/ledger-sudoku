@@ -1,7 +1,13 @@
-const { app, BrowserWindow, Menu } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, net } = require('electron');
 const path = require('node:path');
+const {
+  API_ENABLED_ARG,
+  createApiBridgeHandler,
+  resolveApiBaseUrl,
+} = require('./apiBridge.cjs');
 
 const isDev = !app.isPackaged;
+const apiBaseUrl = resolveApiBaseUrl(process.env.LEDGER_API_URL, app.isPackaged, console.warn);
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -15,6 +21,8 @@ function createWindow() {
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
+      preload: path.join(__dirname, 'preload.cjs'),
+      additionalArguments: apiBaseUrl ? [API_ENABLED_ARG] : [],
     },
   });
 
@@ -42,7 +50,19 @@ function createWindow() {
   }
 }
 
-app.whenReady().then(createWindow);
+app.whenReady().then(() => {
+  if (apiBaseUrl) {
+    ipcMain.handle(
+      'api:request',
+      createApiBridgeHandler({
+        baseUrl: apiBaseUrl,
+        isDev,
+        fetchImpl: (...args) => net.fetch(...args),
+      })
+    );
+  }
+  createWindow();
+});
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
