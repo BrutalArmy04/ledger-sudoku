@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { cloneGrid, peers, generatePuzzle, boardIsComplete } from "./lib/sudoku.js";
 import { digitPadState } from "./lib/pad.js";
+import { evaluatePlacement, showMistakesInStatusBar } from "./lib/mistakes.js";
 import { recordStart, recordWin, recordAbandon, loadStats } from "./stats.js";
 import { updateStoredStats, watchStoredStats } from "./statsStorage.js";
 import { THEME, ACCENT_PRESETS, FONT_SCALES } from "./themes.js";
@@ -257,9 +258,13 @@ function SudokuApp() {
         newNotes[pr][pc].delete(n);
       }
 
-      const correct = solution[r][c] === n;
-      if (autoCheck && !correct) {
-        setMistakes((m) => m + 1);
+      const { isMistake, shouldFlash } = evaluatePlacement({
+        placed: n,
+        expected: solution[r][c],
+        autoCheck,
+      });
+      if (isMistake) setMistakes((m) => m + 1);
+      if (shouldFlash) {
         setFlashError([r, c]);
         setTimeout(() => setFlashError(null), 420);
       }
@@ -1103,9 +1108,11 @@ function GameScreen(props) {
             {formatTime(seconds)}
           </span>
         </div>
-        <div style={{ fontSize: fs(13), color: mistakes > 0 ? T.error : T.textMuted, fontFamily: "'JetBrains Mono', monospace" }}>
-          Mistakes: {mistakes}
-        </div>
+        {showMistakesInStatusBar(autoCheck) && (
+          <div style={{ fontSize: fs(13), color: mistakes > 0 ? T.error : T.textMuted, fontFamily: "'JetBrains Mono', monospace" }}>
+            Mistakes: {mistakes}
+          </div>
+        )}
         <button
           onClick={(e) => {
             // Pausing isn't a click away from the board: keep the selected cell.
