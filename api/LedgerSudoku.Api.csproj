@@ -4,6 +4,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <Version>0.1.0</Version>
+    <UserSecretsId>319e8995-dae5-4eed-ab17-e11db6018e07</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
