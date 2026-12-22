@@ -3,6 +3,7 @@ using LedgerSudoku.Api.Auth;
 using LedgerSudoku.Api.Cors;
 using LedgerSudoku.Api.Daily;
 using LedgerSudoku.Api.Games;
+using LedgerSudoku.Api.Hosting;
 using LedgerSudoku.Api.Messaging;
 using LedgerSudoku.Api.Puzzles;
 using LedgerSudoku.Core.Contracts;
@@ -45,11 +46,7 @@ if (isEphemeralHmacKey)
         "Hmac:SigningKey is not configured; generated an ephemeral key for Development. Daily tokens will reset on restart. Set a persistent key with: dotnet user-secrets set \"Hmac:SigningKey\" \"<base64-32-byte-key>\" --project api");
 }
 
-if (!app.Environment.IsDevelopment())
-{
-    app.UseHsts();
-    app.UseHttpsRedirection();
-}
+app.UseLedgerHttps();
 
 if (corsEnabled)
 {

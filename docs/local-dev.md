@@ -199,6 +199,15 @@ Base URL (local): `http://localhost:5100`. All timestamps are UTC ISO-8601; grid
 
 ---
 
+### HTTPS behind the Azure Container Apps ingress (outside Development)
+
+TLS ends at the ingress, so the API receives plain HTTP. `api/Hosting/ProxyExtensions.cs` reads the original scheme from `X-Forwarded-Proto` before HSTS and HTTPS redirection run.
+
+- **Only reachable through the ingress:** the API trusts this header from any caller, because the ingress has no fixed address to pin. This is safe only while the Container Apps ingress is the only way to reach the API. Do not expose the container directly.
+- `X-Forwarded-For` and `X-Forwarded-Host` are ignored. Do not set `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`: it adds a second middleware that also reads `X-Forwarded-For`.
+- **Do not set an HTTPS port** (`ASPNETCORE_HTTPS_PORT` or `ASPNETCORE_HTTPS_PORTS`). Without one the API never redirects, so health probes over plain HTTP get `200`. The ingress redirects HTTP to HTTPS; keep `allowInsecure` off.
+- In Development none of this runs.
+
 ## 8. Client & Operational Notes (M6 Behavior)
 
 - **`Seconds` vs `StartedAtUtc` semantics:**
