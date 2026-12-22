@@ -89,6 +89,14 @@ If you prefer starting each process in its own terminal:
    sqllocaldb start MSSQLLocalDB
    dotnet tool run dotnet-ef database update --project shared/LedgerSudoku.Core --startup-project api
    ```
+   `dotnet-ef` and migration bundles get their context from `AppDbContextFactory` in Core, so the API host does not start. The factory reads the `ConnectionStrings__DefaultConnection` environment variable, or uses LocalDB `LedgerSudokuDev` when it is not set. It does not read `appsettings*.json` or user secrets.
+
+   To check for missing migrations, or to build a migration bundle:
+   ```powershell
+   dotnet tool run dotnet-ef migrations has-pending-model-changes --project shared/LedgerSudoku.Core --startup-project api
+   dotnet tool run dotnet-ef migrations bundle --project shared/LedgerSudoku.Core --startup-project api --output "$env:TEMP\ledger-efbundle.exe"
+   ```
+   Always run a bundle with an explicit `--connection "<connection string>"`.
 2. **Azurite** (ports `10000` Blob, `10001` Queue, `10002` Table):
    ```powershell
    azurite --location "$env:LOCALAPPDATA\ledger-sudoku-azurite" --silent
