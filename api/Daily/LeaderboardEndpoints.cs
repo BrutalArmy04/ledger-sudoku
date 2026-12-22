@@ -1,8 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
-using LedgerSudoku.Core.Data;
 using LedgerSudoku.Core.PuzzleBank;
-using Microsoft.EntityFrameworkCore;
 
 namespace LedgerSudoku.Api.Daily;
 
@@ -36,7 +34,7 @@ public static class LeaderboardEndpoints
     private static async Task<IResult> GetLeaderboardAsync(
         string? date,
         string? limit,
-        AppDbContext db,
+        DailyReadCache readCache,
         TimeProvider timeProvider,
         HttpContext httpContext,
         CancellationToken ct)
@@ -45,10 +43,11 @@ public static class LeaderboardEndpoints
 
         var errors = new Dictionary<string, string[]>();
 
+        DateOnly today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
         DateOnly parsedDate;
         if (string.IsNullOrEmpty(date))
         {
-            parsedDate = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+            parsedDate = today;
         }
         else if (!DateOnly.TryParseExact(
             date,
@@ -76,18 +75,11 @@ public static class LeaderboardEndpoints
             return Results.ValidationProblem(errors);
         }
 
-        var puzzle = await db.DailyPuzzles
-            .AsNoTracking()
-            .Where(p => p.PuzzleDate == parsedDate)
-            .Select(p => new
-            {
-                p.Id,
-                p.PuzzleDate,
-                p.Difficulty
-            })
-            .SingleOrDefaultAsync(ct);
+        LeaderboardSnapshot? leaderboard = parsedDate > today
+            ? null
+            : await readCache.GetLeaderboardAsync(parsedDate, ct);
 
-        if (puzzle is null)
+        if (leaderboard is null)
         {
             return Results.Problem(
                 title: "Daily puzzle not found",
@@ -95,29 +87,11 @@ public static class LeaderboardEndpoints
                 statusCode: StatusCodes.Status404NotFound);
         }
 
-        int totalEntries = await db.DailyScores
-            .AsNoTracking()
-            .CountAsync(s => s.DailyPuzzleId == puzzle.Id, ct);
-
-        var rows = await db.DailyScores
-            .AsNoTracking()
-            .Where(s => s.DailyPuzzleId == puzzle.Id)
-            .OrderBy(s => s.ServerElapsedSeconds)
-            .ThenBy(s => s.SubmittedAtUtc)
-            .ThenBy(s => s.Id)
-            .Take(parsedLimit)
-            .Select(s => new
-            {
-                DisplayName = s.User.DisplayName,
-                ElapsedSeconds = s.ServerElapsedSeconds,
-                s.SubmittedAtUtc
-            })
-            .ToListAsync(ct);
-
-        var entries = new List<LeaderboardEntryResponse>(rows.Count);
-        for (int i = 0; i < rows.Count; i++)
+        int entryCount = Math.Min(parsedLimit, leaderboard.TopRows.Count);
+        var entries = new List<LeaderboardEntryResponse>(entryCount);
+        for (int i = 0; i < entryCount; i++)
         {
-            var row = rows[i];
+            LeaderboardRow row = leaderboard.TopRows[i];
             entries.Add(new LeaderboardEntryResponse(
                 Rank: i + 1,
                 DisplayName: row.DisplayName,
@@ -126,10 +100,10 @@ public static class LeaderboardEndpoints
         }
 
         return Results.Ok(new LeaderboardResponse(
-            Date: puzzle.PuzzleDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            DailyPuzzleId: puzzle.Id,
-            Difficulty: puzzle.Difficulty,
-            TotalEntries: totalEntries,
+            Date: leaderboard.PuzzleDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            DailyPuzzleId: leaderboard.DailyPuzzleId,
+            Difficulty: leaderboard.Difficulty,
+            TotalEntries: leaderboard.TotalEntries,
             Entries: entries));
     }
 }

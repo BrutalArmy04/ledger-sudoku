@@ -72,7 +72,7 @@ public static class DailyEndpoints
     }
 
     private static async Task<IResult> GetDailyAsync(
-        AppDbContext db,
+        DailyReadCache readCache,
         TimeProvider timeProvider,
         HttpContext httpContext,
         CancellationToken ct)
@@ -80,17 +80,7 @@ public static class DailyEndpoints
         httpContext.Response.Headers.CacheControl = "no-store";
 
         DateOnly today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
-        var puzzle = await db.DailyPuzzles
-            .AsNoTracking()
-            .Where(p => p.PuzzleDate == today)
-            .Select(p => new
-            {
-                p.Id,
-                p.PuzzleDate,
-                p.Difficulty,
-                p.ClueCount
-            })
-            .SingleOrDefaultAsync(ct);
+        DailyMetadata? puzzle = await readCache.GetDailyAsync(today, ct);
 
         if (puzzle is null)
         {
@@ -329,6 +319,7 @@ public static class DailyEndpoints
         Guid gameId,
         AppDbContext db,
         ICurrentUser currentUser,
+        DailyReadCache readCache,
         HttpContext httpContext,
         CancellationToken ct)
     {
@@ -342,12 +333,15 @@ public static class DailyEndpoints
                 s.GameId,
                 s.DailyPuzzleId,
                 s.ServerElapsedSeconds,
-                s.VerifiedAtUtc
+                s.VerifiedAtUtc,
+                s.DailyPuzzle.PuzzleDate
             })
             .SingleOrDefaultAsync(ct);
 
         if (score is not null)
         {
+            readCache.RefreshLeaderboardOnce(score.GameId, score.PuzzleDate);
+
             return Results.Ok(new DailyStatusResponse(
                 GameId: score.GameId,
                 DailyPuzzleId: score.DailyPuzzleId,

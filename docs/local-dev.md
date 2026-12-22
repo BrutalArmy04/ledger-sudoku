@@ -155,17 +155,33 @@ Base URL (local): `http://localhost:5100`. All timestamps are UTC ISO-8601; grid
 | Endpoint | Auth | Cache-Control | Status Codes | Notes / Response Shape |
 | --- | --- | --- | --- | --- |
 | `GET /api/health` | Anonymous | default | `200` | DB-free liveness (never wakes serverless SQL): `{ status, version, commit, environment }` (note: field is `commit`, not `gitCommit`). |
-| `GET /api/health/ready` | Anonymous | default | `200`, `503` | SQL readiness probe (`SELECT 1`, 3 s timeout): `{ status: "ready"\|"unhealthy", checks: { sql: "ok"\|"unavailable" } }`. |
+| `GET /api/health/ready` | Anonymous | default | `200`, `503`, `404` | Exists only when `Health:ExposeReadiness` is `true` (on in Development, off elsewhere); otherwise `404` without touching SQL. SQL readiness probe (`SELECT 1`, 3 s timeout): `{ status: "ready"\|"unhealthy", checks: { sql: "ok"\|"unavailable" } }`. |
 | `POST /api/games` | Bearer | default | `201`, `200`, `400`, `401`, `409` | Sync a finished classic (`Won` or `Abandoned`) game. Idempotent on client GUID `id` (`201 created` + `Location: /api/games/{id}`; `200 duplicate` on identical replay; `409` on different payload or different user). Rejects non-null `dailyPuzzleId` (`400`). |
 | `GET /api/games` | Bearer | default | `200`, `400`, `401` | Caller's paged game history (`?limit=50&offset=0`; `limit` `1..100`, `offset >= 0`): `{ items: GameDto[], total, limit, offset }`. Includes both classic and verified Daily games. |
 | `GET /api/games/{id:guid}` | Bearer | default | `200`, `401`, `404` | Caller's single `GameDto`; returns `404` if missing or owned by another user. |
 | `GET /api/games/stats` | Bearer | default | `200`, `401` | Classic games only (`DailyPuzzleId IS NULL`): `{ gamesPlayed, gamesWon, currentStreak, bestStreak, bestTimes, completions }` (`totalTimes` omitted). |
 | `GET /api/puzzles/{difficulty}` | Anonymous | `no-store` | `200`, `400`, `503` | Exact Ordinal casing (`Easy\|Medium\|Hard\|Expert\|Master`; lowercase returns `400`): `{ puzzleId, difficulty, clueCount, clues, solution }`. `503` when bank is empty (client falls back to local generator). |
-| `GET /api/daily` | Anonymous | `no-store` | `200`, `404` | Today's UTC daily metadata only: `{ dailyPuzzleId, date, difficulty, clueCount }` (no `clues`, `solution`, or `token`). |
+| `GET /api/daily` | Anonymous | `no-store` | `200`, `404` | Today's UTC daily metadata only: `{ dailyPuzzleId, date, difficulty, clueCount }` (no `clues`, `solution`, or `token`). Cached on the server, see below. |
 | `POST /api/daily/start` | Bearer | `no-store` | `200`, `401`, `404` | Idempotent on `(DailyPuzzleId, UserOid)`: `{ dailyPuzzleId, date, difficulty, clueCount, clues, startedAtUtc, expiresAtUtc, token, completed }`. Never returns `solution`; repeat calls return the identical `startedAtUtc` and `token`. |
 | `POST /api/daily/submit` | Bearer | `no-store` | `202`, `400`, `401`, `409` | Verifies HMAC token + stored `DailyAttempts.StartedAtUtc`, computes `serverElapsedSeconds`, publishes via `IResultPublisher`: `{ gameId, dailyPuzzleId, status: "queued", serverElapsedSeconds }`. `409` if caller already has a verified score for that puzzle. |
 | `GET /api/daily/status/{gameId:guid}` | Bearer | `no-store` | `200`, `401`, `404` | `{ gameId, dailyPuzzleId, status: "verified"\|"pending"\|"rejected", serverElapsedSeconds?, verifiedAtUtc? }`. |
-| `GET /api/leaderboard` | Anonymous | `no-store` | `200`, `400`, `404` | `?date=YYYY-MM-DD&limit=50` (default today UTC; `limit` `1..100`): `{ date, dailyPuzzleId, difficulty, totalEntries, entries: [{ rank, displayName, elapsedSeconds, submittedAtUtc }] }`. Ranked by `ServerElapsedSeconds ASC, SubmittedAtUtc ASC, Id ASC`; never exposes `oid`; `404` if no puzzle exists for `date`. |
+| `GET /api/leaderboard` | Anonymous | `no-store` | `200`, `400`, `404` | `?date=YYYY-MM-DD&limit=50` (default today UTC; `limit` `1..100`): `{ date, dailyPuzzleId, difficulty, totalEntries, entries: [{ rank, displayName, elapsedSeconds, submittedAtUtc }] }`. Ranked by `ServerElapsedSeconds ASC, SubmittedAtUtc ASC, Id ASC`; never exposes `oid`; `404` if no puzzle exists for `date`; future dates return `404` without touching SQL. Cached on the server, see below. |
+
+### Server-side cache for the anonymous daily reads
+
+`api/Daily/DailyReadCache.cs` caches `GET /api/daily` and `GET /api/leaderboard` in memory. Browsers still get `Cache-Control: no-store`. Nothing user-specific is cached; `/start`, `/submit` and `/status` always read SQL.
+
+| Data | Kept for |
+| --- | --- |
+| Today's daily metadata | until the next UTC midnight |
+| "Not generated yet" (today) | 5 s |
+| Leaderboard for one date (top 100 and total) | 60 s |
+| Unknown past date | 60 s |
+
+- A newly verified score refreshes its leaderboard once, when its player polls `/api/daily/status/{gameId}`.
+- At most 100 dates are kept; the oldest entry is dropped first.
+- **The cache is per replica and is lost on restart and on scale to zero.** Another replica can show a leaderboard up to 60 s old, and the first request after a cold start reads SQL again. The cache absorbs bursts; it does not keep a serverless database asleep.
+- If you delete or change today's puzzle in SQL by hand, restart the API to see it.
 
 ---
 
