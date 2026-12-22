@@ -84,12 +84,10 @@ public sealed class LocalDbFixture : IAsyncLifetime
 
     public AppDbContext CreateDbContext()
     {
-        var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseSqlServer(ConnectionString, sql =>
-                sql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName))
-            .Options;
+        var builder = new DbContextOptionsBuilder<AppDbContext>();
+        builder.UseLedgerSqlServer(ConnectionString);
 
-        return new AppDbContext(options);
+        return new AppDbContext(builder.Options);
     }
 
     public HttpClient CreateAuthenticatedClient(string oid, string displayName)

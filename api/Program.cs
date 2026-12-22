@@ -35,8 +35,7 @@ if (string.IsNullOrWhiteSpace(connectionString))
 }
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(connectionString, sql =>
-        sql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName)));
+    options.UseLedgerSqlServer(connectionString));
 
 var app = builder.Build();
 
