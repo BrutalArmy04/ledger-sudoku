@@ -3,6 +3,7 @@ using LedgerSudoku.Api.Auth;
 using LedgerSudoku.Api.Cors;
 using LedgerSudoku.Api.Daily;
 using LedgerSudoku.Api.Games;
+using LedgerSudoku.Api.Hosting;
 using LedgerSudoku.Api.Messaging;
 using LedgerSudoku.Api.Puzzles;
 using LedgerSudoku.Core.Contracts;
@@ -27,6 +28,7 @@ builder.Services.Configure<PuzzleBankOptions>(
 builder.Services.AddSingleton(BlobServiceClientFactory.Create(builder.Configuration));
 builder.Services.AddSingleton<IPuzzleBankStore, BlobPuzzleBankStore>();
 builder.Services.AddSingleton<PuzzleBankReader>();
+builder.Services.AddSingleton<DailyReadCache>();
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 if (string.IsNullOrWhiteSpace(connectionString))
@@ -35,8 +37,7 @@ if (string.IsNullOrWhiteSpace(connectionString))
 }
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(connectionString, sql =>
-        sql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName)));
+    options.UseLedgerSqlServer(connectionString));
 
 var app = builder.Build();
 
@@ -46,11 +47,7 @@ if (isEphemeralHmacKey)
         "Hmac:SigningKey is not configured; generated an ephemeral key for Development. Daily tokens will reset on restart. Set a persistent key with: dotnet user-secrets set \"Hmac:SigningKey\" \"<base64-32-byte-key>\" --project api");
 }
 
-if (!app.Environment.IsDevelopment())
-{
-    app.UseHsts();
-    app.UseHttpsRedirection();
-}
+app.UseLedgerHttps();
 
 if (corsEnabled)
 {
@@ -69,32 +66,35 @@ app.MapGet("/api/health", (IHostEnvironment env) =>
         Commit: commit,
         Environment: env.EnvironmentName)));
 
-app.MapGet("/api/health/ready", async (AppDbContext db, CancellationToken ct) =>
+if (app.Configuration.GetValue<bool>("Health:ExposeReadiness"))
 {
-    using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-    timeoutCts.CancelAfter(TimeSpan.FromSeconds(3));
+    app.MapGet("/api/health/ready", async (AppDbContext db, CancellationToken ct) =>
+    {
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeoutCts.CancelAfter(TimeSpan.FromSeconds(3));
 
-    try
-    {
-        db.Database.SetCommandTimeout(3);
-        await db.Database.ExecuteSqlRawAsync("SELECT 1", timeoutCts.Token);
-        return Results.Ok(new ReadinessResponse(
-            Status: "ready",
-            Checks: new Dictionary<string, string> { ["sql"] = "ok" }));
-    }
-    catch (OperationCanceledException) when (ct.IsCancellationRequested)
-    {
-        throw;
-    }
-    catch (Exception)
-    {
-        return Results.Json(
-            new ReadinessResponse(
-                Status: "unhealthy",
-                Checks: new Dictionary<string, string> { ["sql"] = "unavailable" }),
-            statusCode: StatusCodes.Status503ServiceUnavailable);
-    }
-});
+        try
+        {
+            db.Database.SetCommandTimeout(3);
+            await db.Database.ExecuteSqlRawAsync("SELECT 1", timeoutCts.Token);
+            return Results.Ok(new ReadinessResponse(
+                Status: "ready",
+                Checks: new Dictionary<string, string> { ["sql"] = "ok" }));
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return Results.Json(
+                new ReadinessResponse(
+                    Status: "unhealthy",
+                    Checks: new Dictionary<string, string> { ["sql"] = "unavailable" }),
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+    });
+}
 
 app.MapGamesEndpoints();
 app.MapPuzzlesEndpoints();

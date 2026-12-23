@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using LedgerSudoku.Api.Daily;
 using LedgerSudoku.Api.Messaging;
 using LedgerSudoku.Core.Daily;
 using LedgerSudoku.Core.Entities;
@@ -41,6 +42,7 @@ public sealed class DailyEndpointsTests(LocalDbFixture fixture)
         Assert.True(missing.Headers.CacheControl?.NoStore);
 
         DailyPuzzle seeded = await SeedPuzzleAsync(date, clock.GetUtcNow().UtcDateTime);
+        clock.Advance(DailyReadCache.NotGeneratedYetLifetime);
 
         using var ok = await client.GetAsync("/api/daily");
         Assert.Equal(HttpStatusCode.OK, ok.StatusCode);

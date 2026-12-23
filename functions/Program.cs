@@ -2,7 +2,6 @@ using LedgerSudoku.Core.Daily;
 using LedgerSudoku.Core.Data;
 using LedgerSudoku.Core.PuzzleBank;
 using Microsoft.Azure.Functions.Worker.Builder;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -16,8 +15,7 @@ if (string.IsNullOrWhiteSpace(connectionString))
 }
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(connectionString, sql =>
-        sql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName)));
+    options.UseLedgerSqlServer(connectionString));
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.Configure<PuzzleBankOptions>(

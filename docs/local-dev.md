@@ -89,6 +89,14 @@ If you prefer starting each process in its own terminal:
    sqllocaldb start MSSQLLocalDB
    dotnet tool run dotnet-ef database update --project shared/LedgerSudoku.Core --startup-project api
    ```
+   `dotnet-ef` and migration bundles get their context from `AppDbContextFactory` in Core, so the API host does not start. The factory reads the `ConnectionStrings__DefaultConnection` environment variable, or uses LocalDB `LedgerSudokuDev` when it is not set. Outside Windows, where LocalDB does not exist, a missing value is an error. It does not read `appsettings*.json` or user secrets.
+
+   To check for missing migrations, or to build a migration bundle:
+   ```powershell
+   dotnet tool run dotnet-ef migrations has-pending-model-changes --project shared/LedgerSudoku.Core --startup-project api
+   dotnet tool run dotnet-ef migrations bundle --project shared/LedgerSudoku.Core --startup-project api --output "$env:TEMP\ledger-efbundle.exe"
+   ```
+   Always run a bundle with an explicit `--connection "<connection string>"`.
 2. **Azurite** (ports `10000` Blob, `10001` Queue, `10002` Table):
    ```powershell
    azurite --location "$env:LOCALAPPDATA\ledger-sudoku-azurite" --silent
@@ -147,17 +155,33 @@ Base URL (local): `http://localhost:5100`. All timestamps are UTC ISO-8601; grid
 | Endpoint | Auth | Cache-Control | Status Codes | Notes / Response Shape |
 | --- | --- | --- | --- | --- |
 | `GET /api/health` | Anonymous | default | `200` | DB-free liveness (never wakes serverless SQL): `{ status, version, commit, environment }` (note: field is `commit`, not `gitCommit`). |
-| `GET /api/health/ready` | Anonymous | default | `200`, `503` | SQL readiness probe (`SELECT 1`, 3 s timeout): `{ status: "ready"\|"unhealthy", checks: { sql: "ok"\|"unavailable" } }`. |
+| `GET /api/health/ready` | Anonymous | default | `200`, `503`, `404` | Exists only when `Health:ExposeReadiness` is `true` (on in Development, off elsewhere); otherwise `404` without touching SQL. SQL readiness probe (`SELECT 1`, 3 s timeout): `{ status: "ready"\|"unhealthy", checks: { sql: "ok"\|"unavailable" } }`. |
 | `POST /api/games` | Bearer | default | `201`, `200`, `400`, `401`, `409` | Sync a finished classic (`Won` or `Abandoned`) game. Idempotent on client GUID `id` (`201 created` + `Location: /api/games/{id}`; `200 duplicate` on identical replay; `409` on different payload or different user). Rejects non-null `dailyPuzzleId` (`400`). |
 | `GET /api/games` | Bearer | default | `200`, `400`, `401` | Caller's paged game history (`?limit=50&offset=0`; `limit` `1..100`, `offset >= 0`): `{ items: GameDto[], total, limit, offset }`. Includes both classic and verified Daily games. |
 | `GET /api/games/{id:guid}` | Bearer | default | `200`, `401`, `404` | Caller's single `GameDto`; returns `404` if missing or owned by another user. |
 | `GET /api/games/stats` | Bearer | default | `200`, `401` | Classic games only (`DailyPuzzleId IS NULL`): `{ gamesPlayed, gamesWon, currentStreak, bestStreak, bestTimes, completions }` (`totalTimes` omitted). |
 | `GET /api/puzzles/{difficulty}` | Anonymous | `no-store` | `200`, `400`, `503` | Exact Ordinal casing (`Easy\|Medium\|Hard\|Expert\|Master`; lowercase returns `400`): `{ puzzleId, difficulty, clueCount, clues, solution }`. `503` when bank is empty (client falls back to local generator). |
-| `GET /api/daily` | Anonymous | `no-store` | `200`, `404` | Today's UTC daily metadata only: `{ dailyPuzzleId, date, difficulty, clueCount }` (no `clues`, `solution`, or `token`). |
-| `POST /api/daily/start` | Bearer | `no-store` | `200`, `401`, `404` | Idempotent on `(DailyPuzzleId, UserOid)`: `{ dailyPuzzleId, date, difficulty, clueCount, clues, startedAtUtc, expiresAtUtc, token, completed }`. Never returns `solution`; repeat calls return the identical `startedAtUtc` and `token`. |
+| `GET /api/daily` | Anonymous | `no-store` | `200`, `404` | Today's UTC daily metadata only: `{ dailyPuzzleId, date, difficulty, clueCount }` (no `clues`, `solution`, or `token`). Cached on the server, see below. |
+| `POST /api/daily/start` | Bearer | `no-store` | `200`, `401`, `404` | Idempotent on `(DailyPuzzleId, UserOid)`: `{ dailyPuzzleId, date, difficulty, clueCount, clues, startedAtUtc, expiresAtUtc, token, completed }`. Never returns `solution`; repeat calls for the same puzzle return the identical `startedAtUtc` and `token`. |
 | `POST /api/daily/submit` | Bearer | `no-store` | `202`, `400`, `401`, `409` | Verifies HMAC token + stored `DailyAttempts.StartedAtUtc`, computes `serverElapsedSeconds`, publishes via `IResultPublisher`: `{ gameId, dailyPuzzleId, status: "queued", serverElapsedSeconds }`. `409` if caller already has a verified score for that puzzle. |
 | `GET /api/daily/status/{gameId:guid}` | Bearer | `no-store` | `200`, `401`, `404` | `{ gameId, dailyPuzzleId, status: "verified"\|"pending"\|"rejected", serverElapsedSeconds?, verifiedAtUtc? }`. |
-| `GET /api/leaderboard` | Anonymous | `no-store` | `200`, `400`, `404` | `?date=YYYY-MM-DD&limit=50` (default today UTC; `limit` `1..100`): `{ date, dailyPuzzleId, difficulty, totalEntries, entries: [{ rank, displayName, elapsedSeconds, submittedAtUtc }] }`. Ranked by `ServerElapsedSeconds ASC, SubmittedAtUtc ASC, Id ASC`; never exposes `oid`; `404` if no puzzle exists for `date`. |
+| `GET /api/leaderboard` | Anonymous | `no-store` | `200`, `400`, `404` | `?date=YYYY-MM-DD&limit=50` (default today UTC; `limit` `1..100`): `{ date, dailyPuzzleId, difficulty, totalEntries, entries: [{ rank, displayName, elapsedSeconds, submittedAtUtc }] }`. Ranked by `ServerElapsedSeconds ASC, SubmittedAtUtc ASC, Id ASC`; never exposes `oid`; `404` if no puzzle exists for `date`; future dates return `404` without touching SQL. Cached on the server, see below. |
+
+### Server-side cache for the anonymous daily reads
+
+`api/Daily/DailyReadCache.cs` caches `GET /api/daily` and `GET /api/leaderboard` in memory. Browsers still get `Cache-Control: no-store`. Nothing user-specific is cached; `/start`, `/submit` and `/status` always read SQL.
+
+| Data | Kept for |
+| --- | --- |
+| Today's daily metadata | until the next UTC midnight |
+| "Not generated yet" (today) | 5 s |
+| Leaderboard for one date (top 100 and total) | 60 s |
+| Unknown past date | 60 s |
+
+- A newly verified score refreshes its leaderboard once, when its player polls `/api/daily/status/{gameId}`.
+- At most 100 dates are kept; the oldest entry is dropped first.
+- **The cache is per replica and is lost on restart and on scale to zero.** Another replica can show a leaderboard up to 60 s old, and the first request after a cold start reads SQL again. The cache absorbs bursts; it does not keep a serverless database asleep.
+- If you delete or change today's puzzle in SQL by hand, restart the API to see it.
 
 ---
 
@@ -191,11 +215,54 @@ Base URL (local): `http://localhost:5100`. All timestamps are UTC ISO-8601; grid
 
 ---
 
+### HTTPS behind the Azure Container Apps ingress (outside Development)
+
+TLS ends at the ingress, so the API receives plain HTTP. `api/Hosting/ProxyExtensions.cs` reads the original scheme from `X-Forwarded-Proto` before HSTS and HTTPS redirection run.
+
+- **Only reachable through the ingress:** the API trusts this header from any caller, because the ingress has no fixed address to pin. This is safe only while the Container Apps ingress is the only way to reach the API. Do not expose the container directly.
+- `X-Forwarded-For` and `X-Forwarded-Host` are ignored. Do not set `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`: it adds a second middleware that also reads `X-Forwarded-For`.
+- **Do not set an HTTPS port** (`ASPNETCORE_HTTPS_PORT` or `ASPNETCORE_HTTPS_PORTS`). Without one the API never redirects, so health probes over plain HTTP get `200`. The ingress redirects HTTP to HTTPS; keep `allowInsecure` off.
+- In Development none of this runs.
+
+### Container images (API and migrations)
+
+`api/Dockerfile` builds two `linux/amd64` images. Always build from the repository root:
+
+```powershell
+docker build --platform linux/amd64 -f api/Dockerfile --target api --build-arg GIT_COMMIT=$(git rev-parse HEAD) -t ledger-sudoku-api .
+docker build --platform linux/amd64 -f api/Dockerfile --target migrations -t ledger-sudoku-migrations .
+```
+
+- `GIT_COMMIT` is optional: without it `/api/health` shows `unknown`. A value that is not a full 40-character lowercase hash stops the build.
+- Both images run as the non-root user `1654` and have no shell. The API listens on plain HTTP, port `8080`.
+- `.dockerignore` is an allow-list. A new file that the build needs outside `api/` and `shared/` must be added there.
+- `appsettings.Development.json` is not in the image, so setting `ASPNETCORE_ENVIRONMENT=Development` alone does not enable `DevStub` sign-in. Pass each setting as an environment variable.
+
+Migrations: the image applies pending migrations once and exits with `0`, or with another code on failure. It reads the connection string only from the environment and stops if it is missing:
+
+```powershell
+$env:ConnectionStrings__DefaultConnection = "<connection string>"
+docker run --rm -e ConnectionStrings__DefaultConnection ledger-sudoku-migrations
+```
+
+API in Development (`DevStub` sign-in, for local checks only):
+
+```powershell
+docker run --rm -p 8080:8080 -e ConnectionStrings__DefaultConnection `
+  -e ASPNETCORE_ENVIRONMENT=Development -e Auth__Mode=DevStub -e Messaging__Provider=DevFake `
+  -e BlobStorage__ConnectionString=UseDevelopmentStorage=true -e Health__ExposeReadiness=true ledger-sudoku-api
+```
+
+Inside a container `localhost` is the container itself, and LocalDB cannot be reached. Use a SQL Server that the container can reach over the network. In Production the API stops at startup until Entra sign-in is implemented.
+
+The **Backend images** workflow (`.github/workflows/backend-images.yml`) builds both images on GitHub and runs `scripts/verify-images.sh` against a throwaway SQL Server. It pushes and deploys nothing. The results are in the job summary.
+
 ## 8. Client & Operational Notes (M6 Behavior)
 
 - **`Seconds` vs `StartedAtUtc` semantics:**
   - **Classic games (`POST /api/games`):** `StartedAtUtc` is the client UTC timestamp when the first answer or hint is placed; `FinishedAtUtc` is when the game ends (or next-launch time for a crash/close abandon). `Seconds` is active play time (stops while paused), so `Seconds` can be less than `FinishedAtUtc - StartedAtUtc`, and crash-recovered abandons carry the last saved `seconds` snapshot rather than wall-clock time until relaunch. The API validates `0 <= Seconds <= 604800`, `FinishedAtUtc >= StartedAtUtc`, and `+5 min` clock skew.
-  - **Daily games (`/api/daily/start` & `/submit`):** `StartedAtUtc` is recorded server-side on first `/start` (truncated to whole seconds), immutable in SQL `DailyAttempts`, and signed into the HMAC token (`iat`). Pause is hidden in Daily mode; the UI clock displays `floor((now - startedAtUtc) / 1000)`. Leaderboard ranking uses `ServerElapsedSeconds = floor((submitNowUtc - attempt.StartedAtUtc))` (capped by 24 h token expiry); `ClientSeconds` is stored for audit only.
+  - **Daily games (`/api/daily/start` & `/submit`):** `StartedAtUtc` is recorded server-side on first `/start`, read immediately before the attempt is inserted (truncated to whole seconds), so earlier SQL waits such as a database waking up do not count as playing time. It is immutable in SQL `DailyAttempts`, and signed into the HMAC token (`iat`). Pause is hidden in Daily mode; the UI clock displays `floor((now - startedAtUtc) / 1000)`. Leaderboard ranking uses `ServerElapsedSeconds = floor((submitNowUtc - attempt.StartedAtUtc))` (capped by 24 h token expiry); `ClientSeconds` is stored for audit only.
+  - **`/start` across UTC midnight:** the puzzle is chosen when the request arrives. If the attempt is inserted after midnight, it keeps that puzzle, `StartedAtUtc` falls on the next UTC day, and it can be submitted and verified for 24 h from `StartedAtUtc`; the score counts for the puzzle's date. A later `/start` returns the new day's puzzle, so only the first response carries the earlier puzzle's token.
 - **Two-tab active-game limitation:**
   - Aggregate stats (`sudoku_stats_v1`) merge across tabs (`src/statsStorage.js`) and dev persona switches propagate via the `storage` event (with a synchronous owner re-check in `src/lib/syncQueue.js` before every `POST /api/games`).
   - However, `sudoku_active_game_v1` is a **single shared `localStorage` key**. Playing classic games simultaneously in two browser tabs shares that slot (the second tab reuses the existing snapshot and whichever tab finishes/reloads first clears it). Play in one tab at a time.
