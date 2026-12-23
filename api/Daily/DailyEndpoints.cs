@@ -141,11 +141,15 @@ public static class DailyEndpoints
 
         if (attempt is null)
         {
+            // Read the clock again: the calls above can wait over a minute for a paused database,
+            // and that wait must not count as playing time. The puzzle stays the one chosen above,
+            // even if UTC midnight has passed since then.
+            DateTime startedAtUtc = TruncateToSeconds(timeProvider.GetUtcNow().UtcDateTime);
             var created = new DailyAttempt
             {
                 DailyPuzzleId = puzzle.Id,
                 UserOid = currentUser.Oid,
-                StartedAtUtc = TruncateToSeconds(nowUtc)
+                StartedAtUtc = startedAtUtc
             };
 
             db.DailyAttempts.Add(created);
