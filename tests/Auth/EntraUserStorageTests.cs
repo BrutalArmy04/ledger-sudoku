@@ -20,7 +20,7 @@ public sealed class EntraUserStorageTests(LocalDbFixture fixture)
     {
         string oid = Guid.NewGuid().ToString("D");
         using var tenant = new FakeEntraTenant();
-        await using var api = tenant.CreateApi(fixture.ConnectionString);
+        await using var api = tenant.CreateApi(fixture.ConnectionString, useTokenName: "true");
         using HttpClient client = api.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
             "Bearer", tenant.Token(("oid", oid.ToUpperInvariant()), ("name", tokenName)));

@@ -44,7 +44,7 @@ internal sealed class FakeEntraTenant : HttpMessageHandler
     };
 
     // The real Program in Production. The database address cannot be reached unless one is given.
-    public WebApplicationFactory<Program> CreateApi(string? connectionString = null) =>
+    public WebApplicationFactory<Program> CreateApi(string? connectionString = null, string? useTokenName = null) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment(Environments.Production);
@@ -53,6 +53,7 @@ internal sealed class FakeEntraTenant : HttpMessageHandler
                 builder.UseSetting(key, value);
             }
 
+            builder.UseSetting(EntraAuthSettings.UseTokenNameKey, useTokenName);
             builder.UseSetting("Hmac:SigningKey", Convert.ToBase64String(new byte[32]));
             builder.UseSetting("Messaging:Provider", "ServiceBus");
             builder.UseSetting("ServiceBus:FullyQualifiedNamespace", "example.invalid");

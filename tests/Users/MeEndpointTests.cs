@@ -13,17 +13,22 @@ namespace LedgerSudoku.Tests.Users;
 public sealed class MeEndpointTests
 {
     [Theory]
-    [InlineData("Alice", "Alice")]
-    [InlineData("  Ana   Maria ", "Ana Maria")]
-    [InlineData("alice@example.com", null)]
-    [InlineData("alice\uFF20example.com", null)]
-    [InlineData(FakeEntraTenant.UserId, null)]
-    [InlineData("unknown", null)]
-    [InlineData(null, null)]
-    public async Task GetMe_ReturnsOnlyThePublicNameWithoutUsingSql(string? tokenName, string? expected)
+    [InlineData("true", "Alice", "Alice")]
+    [InlineData("TRUE", "Alice", "Alice")]
+    [InlineData("true", "  Ana   Maria ", "Ana Maria")]
+    [InlineData("true", "alice@example.com", null)]
+    [InlineData("true", "alice\uFF20example.com", null)]
+    [InlineData("true", FakeEntraTenant.UserId, null)]
+    [InlineData("true", "unknown", null)]
+    [InlineData("true", null, null)]
+    [InlineData("false", "Alice", null)]
+    [InlineData(" ", "Alice", null)]
+    [InlineData(null, "Alice", null)]
+    public async Task GetMe_ReturnsOnlyThePublicNameWithoutUsingSql(
+        string? useTokenName, string? tokenName, string? expected)
     {
         using var tenant = new FakeEntraTenant();
-        await using var api = tenant.CreateApi();
+        await using var api = tenant.CreateApi(useTokenName: useTokenName);
 
         // The endpoint would fail here if it asked for a database context.
         await using var apiWithoutSql = api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>

@@ -9,6 +9,7 @@ internal static class EntraAuthentication
 {
     private const string TenantIdClaim = "tid";
     private const string ScopeClaim = "scp";
+    private static readonly string[] ClaimsInUse = [LedgerClaimTypes.Oid, TenantIdClaim, ScopeClaim];
     private static readonly TimeSpan ClockSkew = TimeSpan.FromMinutes(2);
 
     public static void AddEntraAuthentication(this IServiceCollection services, EntraAuthSettings settings)
@@ -60,6 +61,22 @@ internal static class EntraAuthentication
         // One spelling per user, because ids are also compared outside SQL.
         identity.RemoveClaim(oid);
         identity.AddClaim(new Claim(LedgerClaimTypes.Oid, userId.ToString("D")));
+
+        KeepOnlyClaimsInUse(identity, settings.UseTokenName);
+    }
+
+    // The rest of the API never sees a name that it may not publish, nor the email address.
+    private static void KeepOnlyClaimsInUse(ClaimsIdentity identity, bool useTokenName)
+    {
+        foreach (Claim claim in identity.Claims.ToList())
+        {
+            bool isUsed = ClaimsInUse.Contains(claim.Type)
+                || (useTokenName && claim.Type == LedgerClaimTypes.Name);
+            if (!isUsed)
+            {
+                identity.RemoveClaim(claim);
+            }
+        }
     }
 
     // The signature was already valid, so this points to a tenant or app registration mistake.

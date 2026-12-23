@@ -18,7 +18,17 @@ public sealed class EntraAuthSettingsTests
         Assert.Equal(FakeEntraTenant.TenantId, settings.TenantId);
         Assert.Equal(FakeEntraTenant.ApiClientId, settings.Audience);
         Assert.Equal(FakeEntraTenant.Scope, settings.RequiredScope);
+        Assert.False(settings.UseTokenName);
     }
+
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData("True", true)]
+    [InlineData("false", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void Read_UseTokenName_IsOffUnlessTurnedOn(string? value, bool expected) =>
+        Assert.Equal(expected, Read((EntraAuthSettings.UseTokenNameKey, value)).UseTokenName);
 
     [Theory]
     [InlineData(EntraAuthSettings.AuthorityKey, "http://contoso.ciamlogin.com/t/v2.0")]
@@ -35,6 +45,8 @@ public sealed class EntraAuthSettingsTests
     [InlineData(EntraAuthSettings.AudienceKey, "00000000-0000-0000-0000-000000000000")]
     [InlineData(EntraAuthSettings.RequiredScopeKey, "games.access openid")]
     [InlineData(EntraAuthSettings.RequiredScopeKey, "api://22222222-2222-4222-8222-222222222222/games.access")]
+    [InlineData(EntraAuthSettings.UseTokenNameKey, "yes")]
+    [InlineData(EntraAuthSettings.UseTokenNameKey, "1")]
     public void Read_MalformedSetting_IsNamed(string key, string value)
     {
         var ex = Assert.Throws<InvalidOperationException>(() => Read((key, value)));
