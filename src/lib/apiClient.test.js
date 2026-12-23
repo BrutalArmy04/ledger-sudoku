@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { createApiClient } from "./apiClient.js";
-import { PERSONAS, authHeaderFor } from "./devAuth.js";
+import { PERSONAS, STORAGE_KEY_DEV_PERSONA, authHeaderFor, createDevAuth } from "./devAuth.js";
+
+function authFor(persona) {
+  return {
+    getCurrentOid: () => persona?.oid ?? null,
+    getAuthorization: async () => ({ oid: persona.oid, header: authHeaderFor(persona) }),
+  };
+}
 
 describe("apiClient", () => {
   it("reports unavailable and never calls fetch when neither baseUrl nor bridge is set", async () => {
@@ -26,7 +33,7 @@ describe("apiClient", () => {
       baseUrl: "http://localhost:5100",
       bridge,
       fetchImpl,
-      getAuthHeader: () => authHeaderFor(PERSONAS[0]),
+      auth: authFor(PERSONAS[0]),
     });
 
     expect(client.isAvailable()).toBe(true);
@@ -87,7 +94,7 @@ describe("apiClient", () => {
     const client = createApiClient({
       baseUrl: "http://localhost:5100/",
       fetchImpl,
-      getAuthHeader: () => authHeaderFor(PERSONAS[1]),
+      auth: authFor(PERSONAS[1]),
     });
 
     expect(client.isAvailable()).toBe(true);
@@ -119,7 +126,7 @@ describe("apiClient", () => {
     const client = createApiClient({
       baseUrl: "http://localhost:5100",
       fetchImpl,
-      getAuthHeader: () => null,
+      auth: authFor(null),
     });
 
     const result = await client.request("POST", "/api/daily/start", { auth: true });
@@ -142,7 +149,7 @@ describe("apiClient", () => {
     const client = createApiClient({
       baseUrl: "http://localhost:5100",
       fetchImpl,
-      getAuthHeader: () => authHeaderFor(PERSONAS[0]),
+      auth: authFor(PERSONAS[0]),
     });
 
     await client.request("GET", "/api/daily");
@@ -194,5 +201,121 @@ describe("apiClient", () => {
     const c2 = createApiClient({ baseUrl: "http://localhost:5100", fetchImpl: fetchFail });
     const failed = await c2.request("GET", "/api/puzzles/Easy");
     expect(failed).toEqual({ ok: false, status: 0, data: null, unavailable: true });
+  });
+});
+
+describe("apiClient: account binding", () => {
+  const ok = () => vi.fn().mockResolvedValue({ status: 200, text: async () => "{}" });
+  const send = (client, expectedOid) =>
+    client.request("POST", "/api/games", { body: { id: "g1" }, auth: true, expectedOid });
+
+  it("sends when the signed-in account is the expected one", async () => {
+    const fetchImpl = ok();
+    const client = createApiClient({ baseUrl: "https://api.test", fetchImpl, auth: authFor(PERSONAS[0]) });
+
+    expect((await send(client, "dev-alice")).ok).toBe(true);
+    expect(fetchImpl.mock.calls[0][1].headers.Authorization).toBe("Bearer dev:dev-alice:Alice");
+  });
+
+  it("sends nothing and asks for no token when another account is signed in", async () => {
+    const fetchImpl = ok();
+    const auth = { getCurrentOid: () => "dev-bob", getAuthorization: vi.fn() };
+    const client = createApiClient({ baseUrl: "https://api.test", fetchImpl, auth });
+
+    expect(await send(client, "dev-alice")).toMatchObject({ ok: false, status: 0, accountChanged: true });
+    expect(auth.getAuthorization).not.toHaveBeenCalled();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["another account signs in", "dev-bob"],
+    ["the account signs out", null],
+  ])("sends nothing when %s while the token is being fetched", async (_name, nextOid) => {
+    for (const withBridge of [false, true]) {
+      let current = "dev-alice";
+      const fetchImpl = ok();
+      const bridge = withBridge ? { request: vi.fn() } : null;
+      const auth = {
+        getCurrentOid: () => current,
+        getAuthorization: async (oid) => {
+          current = nextOid;
+          return { oid, header: "Bearer alice" };
+        },
+      };
+      const client = createApiClient({ baseUrl: "https://api.test", fetchImpl, bridge, auth });
+
+      expect(await send(client, "dev-alice")).toMatchObject({ status: 0, accountChanged: true });
+      expect(fetchImpl).not.toHaveBeenCalled();
+      if (bridge) expect(bridge.request).not.toHaveBeenCalled();
+    }
+  });
+
+  it("sends nothing when the token belongs to another account", async () => {
+    const fetchImpl = ok();
+    const auth = {
+      getCurrentOid: () => "dev-alice",
+      getAuthorization: async () => ({ oid: "dev-bob", header: "Bearer bob" }),
+    };
+    const client = createApiClient({ baseUrl: "https://api.test", fetchImpl, auth });
+
+    expect(await send(client, "dev-alice")).toMatchObject({ accountChanged: true });
+    expect(await send(client, undefined)).toMatchObject({ accountChanged: true });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("tells an account change apart from being signed out when there is no token", async () => {
+    let current = "dev-alice";
+    let nextOid = "dev-bob";
+    const auth = {
+      getCurrentOid: () => current,
+      getAuthorization: async () => {
+        current = nextOid;
+        return null;
+      },
+    };
+    const client = createApiClient({ baseUrl: "https://api.test", fetchImpl: ok(), auth });
+    expect(await send(client, "dev-alice")).toMatchObject({ status: 0, accountChanged: true });
+
+    current = nextOid = "dev-alice";
+    expect(await send(client, "dev-alice")).toMatchObject({ status: 401, unauthenticated: true });
+  });
+
+  it("treats a failed token request as unavailable, not as signed out", async () => {
+    const fetchImpl = ok();
+    const auth = {
+      getCurrentOid: () => "dev-alice",
+      getAuthorization: async () => {
+        throw new Error("network");
+      },
+    };
+    const client = createApiClient({ baseUrl: "https://api.test", fetchImpl, auth });
+
+    const res = await send(client, "dev-alice");
+    expect(res).toMatchObject({ status: 0, unavailable: true });
+    expect(res.unauthenticated).toBeUndefined();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it.each([401, 403])("reports a %i from the server without calling the user signed out", async (status) => {
+    const fetchImpl = vi.fn().mockResolvedValue({ status, text: async () => "" });
+    const client = createApiClient({ baseUrl: "https://api.test", fetchImpl, auth: authFor(PERSONAS[0]) });
+
+    const res = await send(client, "dev-alice");
+    expect(res.status).toBe(status);
+    expect(res.unauthenticated).toBeUndefined();
+  });
+
+  it("follows a persona switch made in another tab", async () => {
+    const values = new Map([[STORAGE_KEY_DEV_PERSONA, "dev-alice"]]);
+    const auth = createDevAuth(() => ({ getItem: (key) => values.get(key) ?? null }));
+    expect(auth.getCurrentOid()).toBe("dev-alice");
+
+    values.set(STORAGE_KEY_DEV_PERSONA, "dev-bob");
+    expect(auth.getCurrentOid()).toBe("dev-bob");
+    expect(await auth.getAuthorization()).toEqual({ oid: "dev-bob", header: "Bearer dev:dev-bob:Bob" });
+
+    values.clear();
+    expect(auth.getCurrentOid()).toBeNull();
+    expect(await auth.getAuthorization()).toBeNull();
   });
 });

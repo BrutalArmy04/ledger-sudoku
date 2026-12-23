@@ -19,14 +19,32 @@ function extractProblemMessage(data) {
   return null;
 }
 
-export async function startDailyPuzzle(client) {
+// The server refused a token that this device sent. The account may be fine: the API also
+// answers 401 while it cannot reach the sign-in service.
+function isSignInRefused(res) {
+  return !res.unauthenticated && (res.status === 401 || res.status === 403);
+}
+
+export async function startDailyPuzzle(client, { expectedOid } = {}) {
   if (!client || typeof client.isAvailable !== "function" || !client.isAvailable()) {
     return { ok: false, kind: "unavailable", message: "Daily puzzle is unavailable while offline." };
   }
 
-  const res = await client.request("POST", "/api/daily/start", { auth: true });
+  const res = await client.request("POST", "/api/daily/start", { auth: true, expectedOid });
 
-  if (res.status === 401 || res.unauthenticated) {
+  if (res.accountChanged) {
+    return { ok: false, kind: "account_changed", message: "The account changed. Please try again." };
+  }
+
+  if (isSignInRefused(res)) {
+    return {
+      ok: false,
+      kind: "sign_in_refused",
+      message: "The server could not confirm your sign-in. Please try again.",
+    };
+  }
+
+  if (res.unauthenticated) {
     return {
       ok: false,
       kind: "unauthenticated",
@@ -102,13 +120,14 @@ export async function startDailyPuzzle(client) {
       expiresAtUtc: typeof expiresAtUtc === "string" ? expiresAtUtc : null,
       token,
       completed: completed === true,
+      ownerOid: expectedOid ?? null,
     },
   };
 }
 
 export async function submitAndPollDaily(
   client,
-  { dailyPuzzleId, token, grid, clientSeconds = 0, gameId },
+  { dailyPuzzleId, token, grid, clientSeconds = 0, gameId, expectedOid },
   {
     pollIntervalMs = DEFAULT_POLL_INTERVAL_MS,
     maxPolls = DEFAULT_MAX_POLLS,
@@ -140,8 +159,9 @@ export async function submitAndPollDaily(
     };
   }
 
+  const signedIn = { auth: true, expectedOid };
   const submitRes = await client.request("POST", "/api/daily/submit", {
-    auth: true,
+    ...signedIn,
     body: {
       gameId: id,
       dailyPuzzleId,
@@ -151,11 +171,32 @@ export async function submitAndPollDaily(
     },
   });
 
-  if (submitRes.status === 401 || submitRes.unauthenticated) {
+  if (submitRes.accountChanged) {
     return {
       status: "unauthenticated",
       gameId: id,
       dailyPuzzleId,
+      retryable: true,
+      message: "This Daily belongs to another account. Switch back to it, then retry.",
+    };
+  }
+
+  if (isSignInRefused(submitRes)) {
+    return {
+      status: "network_error",
+      gameId: id,
+      dailyPuzzleId,
+      retryable: true,
+      message: "The server could not confirm your sign-in. Your board is kept — please retry.",
+    };
+  }
+
+  if (submitRes.unauthenticated) {
+    return {
+      status: "unauthenticated",
+      gameId: id,
+      dailyPuzzleId,
+      retryable: true,
       message: "Sign in to submit your Daily puzzle.",
     };
   }
@@ -163,7 +204,7 @@ export async function submitAndPollDaily(
   if (submitRes.status === 409) {
     // If a retry hit 409 because our earlier submission was already verified,
     // recover the verified server elapsed time from /status/{gameId}.
-    const statusRes = await client.request("GET", `/api/daily/status/${id}`, { auth: true });
+    const statusRes = await client.request("GET", `/api/daily/status/${id}`, signedIn);
     if (statusRes.ok && statusRes.data && statusRes.data.status === "verified") {
       return {
         status: "verified",
@@ -216,9 +257,9 @@ export async function submitAndPollDaily(
       await sleep(pollIntervalMs);
     }
 
-    const statusRes = await client.request("GET", `/api/daily/status/${id}`, { auth: true });
+    const statusRes = await client.request("GET", `/api/daily/status/${id}`, signedIn);
 
-    if (statusRes.status === 401 || statusRes.unauthenticated) {
+    if (statusRes.unauthenticated || statusRes.accountChanged) {
       return {
         status: "unauthenticated",
         gameId: id,

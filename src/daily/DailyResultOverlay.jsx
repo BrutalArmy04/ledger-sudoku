@@ -75,7 +75,7 @@ export default function DailyResultOverlay({
       <div style={{ fontSize: fs(13), color: T.textMuted, maxWidth: 280 }}>{body}</div>
 
       <div style={{ display: "flex", gap: 10, marginTop: 8, flexWrap: "wrap", justifyContent: "center" }}>
-        {status === "network_error" && onRetry && (
+        {outcome?.retryable && onRetry && (
           <button
             onClick={onRetry}
             style={{

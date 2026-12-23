@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import { cloneGrid, peers, boardIsComplete } from "./lib/sudoku.js";
 import { difficultyFallbackNotice, generateExact } from "./lib/generateExact.js";
 import { digitPadState } from "./lib/pad.js";
-import { getDefaultApiClient } from "./lib/apiClient.js";
+import { getDefaultApiClient, getDefaultAuth } from "./lib/apiClient.js";
 import { fetchBankPuzzle } from "./lib/puzzleSource.js";
 import {
   STORAGE_KEY_DEV_PERSONA,
@@ -17,6 +17,7 @@ import {
   completeActiveGame,
   abandonLeftoverActiveGame,
   createSyncFlusher,
+  createGameOwner,
 } from "./lib/syncQueue.js";
 import DevPersonaPill from "./daily/DevPersonaPill.jsx";
 import DailyResultOverlay from "./daily/DailyResultOverlay.jsx";
@@ -186,7 +187,8 @@ function SudokuApp() {
 
   const timerRef = useRef(null);
   const startRequestIdRef = useRef(0);
-  const apiClient = useMemo(() => getDefaultApiClient(), []);
+  const auth = useMemo(() => getDefaultAuth(), []);
+  const apiClient = useMemo(() => getDefaultApiClient(auth), [auth]);
   const devAuthEnabled = useMemo(() => isDevAuthEnabled(), []);
   const [persona, setPersonaState] = useState(() =>
     devAuthEnabled && apiClient.isAvailable() ? getPersona(browserStorage()) : null
@@ -200,6 +202,7 @@ function SudokuApp() {
   const secondsRef = useRef(0);
   const bankPuzzleIdRef = useRef(null);
   const dailyGameIdRef = useRef(null);
+  const gameOwner = useMemo(() => createGameOwner(), []);
 
   useEffect(() => {
     secondsRef.current = seconds;
@@ -210,9 +213,9 @@ function SudokuApp() {
       createSyncFlusher({
         storage: browserStorage(),
         client: apiClient,
-        getCurrentOid: () => (devAuthEnabled ? getPersona(browserStorage())?.oid ?? null : null),
+        getCurrentOid: () => auth?.getCurrentOid() ?? null,
       }),
-    [apiClient, devAuthEnabled]
+    [apiClient, auth]
   );
 
   useEffect(() => {
@@ -233,7 +236,7 @@ function SudokuApp() {
       syncFlusher.flush();
     };
     const onVisibility = () => {
-      if (document.visibilityState === "hidden") {
+      if (document.visibilityState === "hidden" && gameOwner.get()) {
         updateActiveGame(browserStorage(), {
           seconds: secondsRef.current,
           mistakes: mistakesRef.current,
@@ -247,7 +250,7 @@ function SudokuApp() {
       window.removeEventListener("online", onOnline);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [apiClient, syncFlusher]);
+  }, [apiClient, syncFlusher, gameOwner]);
 
   const handleSelectPersona = useCallback(
     (oid) => {
@@ -262,32 +265,33 @@ function SudokuApp() {
 
   const syncActiveProgress = useCallback(
     (diffKey) => {
-      if (!devAuthEnabled || !apiClient.isAvailable()) return;
+      if (!auth || !apiClient.isAvailable()) return;
+      const ownerOid = gameOwner.claim(auth.getCurrentOid());
+      if (!ownerOid) return;
       const storage = browserStorage();
-      const activePersona = getPersona(storage);
-      if (!activePersona) return;
-      startActiveGame(storage, { ownerOid: activePersona.oid, difficulty: diffKey });
+      startActiveGame(storage, { ownerOid, difficulty: diffKey });
       updateActiveGame(storage, {
         seconds: secondsRef.current,
         mistakes: mistakesRef.current,
         hintsUsed: hintsUsedRef.current,
       });
     },
-    [apiClient, devAuthEnabled]
+    [apiClient, auth, gameOwner]
   );
 
   const syncCompleteGame = useCallback(
     (result) => {
-      if (!apiClient.isAvailable()) return;
+      if (!apiClient.isAvailable() || !gameOwner.get()) return;
       const rec = completeActiveGame(browserStorage(), {
         result,
         seconds: secondsRef.current,
         mistakes: mistakesRef.current,
         hintsUsed: hintsUsedRef.current,
       });
+      gameOwner.reset();
       if (rec) syncFlusher.flush();
     },
-    [apiClient, syncFlusher]
+    [apiClient, syncFlusher, gameOwner]
   );
 
   useEffect(() => {
@@ -311,6 +315,7 @@ function SudokuApp() {
     mistakesRef.current = 0;
     secondsRef.current = 0;
     bankPuzzleIdRef.current = bankId;
+    gameOwner.reset();
     setPuzzle(p);
     setSolution(solved);
     setGrid(cloneGrid(p));
@@ -328,7 +333,7 @@ function SudokuApp() {
     setDifficulty(diff);
     setScreen("game");
     setLoading(false);
-  }, []);
+  }, [gameOwner]);
 
   const startGame = useCallback(async (diff) => {
     if (!dailySession) {
@@ -367,7 +372,7 @@ function SudokuApp() {
     dailyGameIdRef.current = null;
     const requestId = ++startRequestIdRef.current;
     setLoading(true);
-    const res = await startDailyPuzzle(apiClient);
+    const res = await startDailyPuzzle(apiClient, { expectedOid: auth?.getCurrentOid() });
     if (startRequestIdRef.current !== requestId) return;
     if (!res.ok) {
       setLoading(false);
@@ -385,7 +390,24 @@ function SudokuApp() {
     secondsRef.current = initialElapsed;
     setSeconds(initialElapsed);
     return res;
-  }, [apiClient, applyStartedPuzzle, dailySession, syncCompleteGame, updateStats]);
+  }, [apiClient, applyStartedPuzzle, auth, dailySession, syncCompleteGame, updateStats]);
+
+  const closeDaily = useCallback(() => {
+    startRequestIdRef.current += 1;
+    dailyGameIdRef.current = null;
+    setLoading(false);
+    setDailySession(null);
+    setDailyOutcome(null);
+    setScreen("menu");
+  }, []);
+
+  // A Daily belongs to the account that opened it, so it closes when the account changes.
+  const currentOid = persona?.oid ?? null;
+  useEffect(() => {
+    if (!dailySession || dailySession.ownerOid === currentOid) return;
+    closeDaily();
+    setDailyError("The account changed, so the open Daily puzzle was closed.");
+  }, [dailySession, currentOid, closeDaily]);
 
   const submitDailyGrid = useCallback(
     async (solvedGrid) => {
@@ -401,6 +423,7 @@ function SudokuApp() {
         grid: solvedGrid,
         clientSeconds: secondsRef.current,
         gameId: dailyGameIdRef.current,
+        expectedOid: dailySession.ownerOid,
       });
       if (startRequestIdRef.current !== requestId) return null;
       setDailyOutcome(outcome);

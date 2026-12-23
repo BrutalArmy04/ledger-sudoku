@@ -99,6 +99,22 @@ function isValidQueueRecord(obj) {
   );
 }
 
+// Decides once, at the first move, who a game belongs to. A game that was started
+// signed out belongs to nobody, even if someone signs in before it ends.
+export function createGameOwner() {
+  let owner;
+  return {
+    reset: () => {
+      owner = undefined;
+    },
+    claim: (currentOid) => {
+      if (owner === undefined) owner = currentOid || null;
+      return owner;
+    },
+    get: () => owner ?? null,
+  };
+}
+
 export function readActiveGame(storage) {
   const raw = safeReadJson(storage, STORAGE_KEY_ACTIVE_GAME);
   return isValidActiveGame(raw) ? raw : null;
@@ -166,7 +182,9 @@ export function enqueueRecord(storage, record, { maxSize = MAX_QUEUE_SIZE } = {}
 
   const next = [...current, record];
   const cap = isNonNegInt(maxSize) && maxSize > 0 ? maxSize : MAX_QUEUE_SIZE;
-  const trimmed = next.length > cap ? next.slice(next.length - cap) : next;
+  // The limit is per account, so one player's games cannot push out another's unsent ones.
+  let excess = next.filter((r) => r.ownerOid === record.ownerOid).length - cap;
+  const trimmed = next.filter((r) => r.ownerOid !== record.ownerOid || excess-- <= 0);
   safeWriteJson(storage, STORAGE_KEY_SYNC_QUEUE, trimmed);
   return trimmed;
 }
@@ -251,16 +269,19 @@ export function createSyncFlusher({
         hintsUsed: record.hintsUsed,
       };
 
-      // Check ownership synchronously right before client.request (with no await
-      // in between) because apiClient reads the Authorization header from shared
-      // localStorage synchronously before its first await; if another tab switched
-      // personas, we must abort here rather than POSTing under the wrong user.
+      // Stop early if another tab switched accounts. This check alone is not enough,
+      // because getting a token can take a while: expectedOid below makes apiClient
+      // check the account again right before it sends.
       const currentOid = typeof getCurrentOid === "function" ? getCurrentOid() : null;
       if (!currentOid || currentOid !== startOid || currentOid !== record.ownerOid) {
         break;
       }
 
-      const res = await client.request("POST", "/api/games", { body: payload, auth: true });
+      const res = await client.request("POST", "/api/games", {
+        body: payload,
+        auth: true,
+        expectedOid: record.ownerOid,
+      });
 
       if (res && (res.status === 201 || res.status === 200)) {
         removeRecordById(storage, record.id);

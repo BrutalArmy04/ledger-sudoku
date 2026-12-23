@@ -4,6 +4,7 @@ import {
   STORAGE_KEY_SYNC_QUEUE,
   abandonLeftoverActiveGame,
   completeActiveGame,
+  createGameOwner,
   createSyncFlusher,
   enqueueRecord,
   generateGameId,
@@ -165,6 +166,50 @@ describe("syncQueue: active game & enqueueing", () => {
     expect(readQueue(storage).map((r) => r.id)).toEqual(["id-2", "id-3", "id-4"]);
   });
 
+  it("limits the queue per account, so one player's games never push out another's", () => {
+    const storage = makeStorage();
+    const add = (id, ownerOid) =>
+      enqueueRecord(
+        storage,
+        {
+          id,
+          ownerOid,
+          difficulty: "Easy",
+          result: "Won",
+          startedAtUtc: "2026-12-16T10:00:00.000Z",
+          finishedAtUtc: "2026-12-16T10:01:00.000Z",
+          seconds: 60,
+          mistakes: 0,
+          hintsUsed: 0,
+        },
+        { maxSize: 2 }
+      );
+
+    ["a-1", "a-2"].forEach((id) => add(id, "dev-alice"));
+    ["b-1", "b-2", "b-3"].forEach((id) => add(id, "dev-bob"));
+
+    expect(readQueue(storage).map((r) => r.id)).toEqual(["a-1", "a-2", "b-2", "b-3"]);
+  });
+
+  it("fixes a game's owner at the first move", () => {
+    const owner = createGameOwner();
+    expect(owner.get()).toBeNull();
+
+    // Started signed out: signing in later does not claim it.
+    expect(owner.claim(null)).toBeNull();
+    expect(owner.claim("dev-alice")).toBeNull();
+    expect(owner.get()).toBeNull();
+
+    // Started by Alice: a later switch does not move it to Bob.
+    owner.reset();
+    expect(owner.claim("dev-alice")).toBe("dev-alice");
+    expect(owner.claim("dev-bob")).toBe("dev-alice");
+    expect(owner.get()).toBe("dev-alice");
+
+    owner.reset();
+    expect(owner.get()).toBeNull();
+  });
+
   it("tolerates null, throwing, and corrupt storage cleanly", () => {
     expect(readActiveGame(null)).toBeNull();
     expect(readQueue(null)).toEqual([]);
@@ -232,6 +277,7 @@ describe("syncQueue: createSyncFlusher", () => {
     expect(method).toBe("POST");
     expect(path).toBe("/api/games");
     expect(opts.auth).toBe(true);
+    expect(opts.expectedOid).toBe("dev-bob");
     expect(opts.body).toEqual({
       id: "b-1",
       difficulty: "Easy",
@@ -288,6 +334,31 @@ describe("syncQueue: createSyncFlusher", () => {
     const r3 = await flusher.flush();
     expect(r3).toEqual({ sent: 0, dropped: 0, remaining: 2 });
     expect(readQueue(storage).map((r) => r.id)).toEqual(["g-503", "g-after"]);
+  });
+
+  it.each([
+    ["401", { ok: false, status: 401, data: null, unavailable: false }],
+    ["403", { ok: false, status: 403, data: null, unavailable: false }],
+    ["an account change", { ok: false, status: 0, data: null, unavailable: false, accountChanged: true }],
+  ])("keeps every record after %s and sends them when the server accepts again", async (_name, refusal) => {
+    const storage = makeStorage();
+    seedRecord(storage, "g-1", "dev-alice");
+    seedRecord(storage, "g-2", "dev-alice");
+    const warn = vi.fn();
+    const client = {
+      isAvailable: () => true,
+      request: vi
+        .fn()
+        .mockResolvedValueOnce(refusal)
+        .mockResolvedValue({ ok: true, status: 201, data: null, unavailable: false }),
+    };
+    const flusher = createSyncFlusher({ storage, client, getCurrentOid: () => "dev-alice", warn });
+
+    expect(await flusher.flush()).toEqual({ sent: 0, dropped: 0, remaining: 2 });
+    expect(client.request).toHaveBeenCalledTimes(1);
+    expect(warn).not.toHaveBeenCalled();
+
+    expect(await flusher.flush()).toEqual({ sent: 2, dropped: 0, remaining: 0 });
   });
 
   it("makes no requests when client is unavailable or user is signed out", async () => {

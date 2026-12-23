@@ -1,4 +1,4 @@
-import { authHeaderFor, getPersona, isDevAuthEnabled } from "./devAuth.js";
+import { createDevAuth, isDevAuthEnabled } from "./devAuth.js";
 
 function normalizeBaseUrl(baseUrl) {
   if (typeof baseUrl !== "string") return "";
@@ -22,11 +22,49 @@ function safeLocalStorage() {
   }
 }
 
+const UNAVAILABLE = Object.freeze({ ok: false, status: 0, data: null, unavailable: true });
+const UNAUTHENTICATED = Object.freeze({
+  ok: false,
+  status: 401,
+  data: null,
+  unavailable: false,
+  unauthenticated: true,
+});
+const ACCOUNT_CHANGED = Object.freeze({
+  ok: false,
+  status: 0,
+  data: null,
+  unavailable: false,
+  accountChanged: true,
+});
+
+// Returns { header } for the expected account, or { failure } if nothing may be sent.
+// `unauthenticated` means that nobody is signed in here. A 401 from the server does not mean that:
+// the API also answers 401 while it cannot reach the sign-in service.
+async function authorize(auth, expectedOid) {
+  const oid = auth?.getCurrentOid() ?? null;
+  if (!oid) return { failure: UNAUTHENTICATED };
+  if (expectedOid && oid !== expectedOid) return { failure: ACCOUNT_CHANGED };
+
+  let authorization;
+  try {
+    authorization = await auth.getAuthorization(oid);
+  } catch {
+    return { failure: UNAVAILABLE };
+  }
+
+  // Getting a token can take a while, and the account may have changed meanwhile.
+  const oidNow = auth.getCurrentOid();
+  if (!authorization) return { failure: oidNow === oid ? UNAUTHENTICATED : ACCOUNT_CHANGED };
+  if (authorization.oid !== oid || oidNow !== oid) return { failure: ACCOUNT_CHANGED };
+  return { header: authorization.header };
+}
+
 export function createApiClient({
   baseUrl = "",
   bridge = null,
   fetchImpl = globalThis.fetch,
-  getAuthHeader = () => null,
+  auth: authProvider = null,
 } = {}) {
   const normalizedBaseUrl = normalizeBaseUrl(baseUrl);
   const hasBridge = Boolean(bridge && typeof bridge.request === "function");
@@ -35,18 +73,16 @@ export function createApiClient({
     return hasBridge || normalizedBaseUrl.length > 0;
   }
 
-  async function request(method, path, { body, auth = false, timeoutMs = 5000 } = {}) {
+  async function request(method, path, { body, auth = false, expectedOid = null, timeoutMs = 5000 } = {}) {
     if (!isAvailable()) {
       return { ok: false, status: 0, data: null, unavailable: true };
     }
 
     const headers = {};
     if (auth) {
-      const authHeader = typeof getAuthHeader === "function" ? getAuthHeader() : null;
-      if (!authHeader) {
-        return { ok: false, status: 401, data: null, unavailable: false, unauthenticated: true };
-      }
-      headers.Authorization = authHeader;
+      const { header, failure } = await authorize(authProvider, expectedOid);
+      if (failure) return { ...failure };
+      headers.Authorization = header;
     }
 
     let serializedBody;
@@ -110,16 +146,18 @@ export function createApiClient({
   return { isAvailable, request };
 }
 
-export function getDefaultApiClient() {
+// Who is signed in: { getCurrentOid(), getAuthorization(oid) }, or null when sign-in is off.
+export function getDefaultAuth() {
+  return isDevAuthEnabled(import.meta.env || {}) ? createDevAuth(safeLocalStorage) : null;
+}
+
+export function getDefaultApiClient(auth = null) {
   const env = import.meta.env || {};
   const bridge = typeof window !== "undefined" && window.ledgerApi ? window.ledgerApi : null;
-  const getAuthHeader = isDevAuthEnabled(env)
-    ? () => authHeaderFor(getPersona(safeLocalStorage()))
-    : () => null;
 
   return createApiClient({
     baseUrl: env.VITE_API_URL || "",
     bridge,
-    getAuthHeader,
+    auth,
   });
 }

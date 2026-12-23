@@ -79,6 +79,81 @@ describe("dailyClient: startDailyPuzzle", () => {
   });
 });
 
+describe("dailyClient: accounts", () => {
+  const respond = (...responses) => ({
+    isAvailable: () => true,
+    request: vi.fn().mockImplementation(async () => responses.shift()),
+  });
+  const submitArgs = {
+    dailyPuzzleId: "pid-1",
+    token: "tok.sig",
+    grid: VALID_SOLUTION,
+    gameId: "game-1",
+    expectedOid: "dev-alice",
+  };
+  const fast = { sleep: async () => {} };
+
+  it("binds start to the account and remembers it in the session", async () => {
+    const client = respond({
+      ok: true,
+      status: 200,
+      data: {
+        dailyPuzzleId: "pid-1",
+        date: "2026-12-16",
+        difficulty: "Hard",
+        clues: VALID_CLUES,
+        startedAtUtc: "2026-12-16T20:00:00Z",
+        token: "tok.sig",
+      },
+    });
+
+    const res = await startDailyPuzzle(client, { expectedOid: "dev-alice" });
+    expect(res.session.ownerOid).toBe("dev-alice");
+    expect(client.request.mock.calls[0][2]).toEqual({ auth: true, expectedOid: "dev-alice" });
+  });
+
+  it("binds submit and every status check to the account", async () => {
+    const client = respond(
+      { ok: true, status: 202, data: { status: "queued" } },
+      { ok: true, status: 200, data: { status: "verified", serverElapsedSeconds: 5 } }
+    );
+
+    expect(await submitAndPollDaily(client, submitArgs, fast)).toMatchObject({ status: "verified" });
+    expect(client.request.mock.calls.map((call) => call[2].expectedOid)).toEqual(["dev-alice", "dev-alice"]);
+  });
+
+  it.each([401, 403])("a %i from the server does not say that the user is signed out", async (status) => {
+    const refused = { ok: false, status, data: null, unavailable: false };
+
+    const started = await startDailyPuzzle(respond(refused));
+    expect(started).toMatchObject({ ok: false, kind: "sign_in_refused" });
+
+    const submitted = await submitAndPollDaily(respond(refused), submitArgs, fast);
+    expect(submitted).toMatchObject({ status: "network_error", retryable: true, gameId: "game-1" });
+  });
+
+  it.each([401, 403])("a %i while waiting for the result keeps waiting", async (status) => {
+    const client = respond(
+      { ok: true, status: 202, data: { status: "queued" } },
+      { ok: false, status, data: null, unavailable: false },
+      { ok: true, status: 200, data: { status: "verified", serverElapsedSeconds: 5 } }
+    );
+
+    expect(await submitAndPollDaily(client, submitArgs, fast)).toMatchObject({ status: "verified" });
+  });
+
+  it("an account change keeps the solution and can be retried", async () => {
+    const changed = { ok: false, status: 0, data: null, unavailable: false, accountChanged: true };
+
+    expect(await startDailyPuzzle(respond(changed))).toMatchObject({ ok: false, kind: "account_changed" });
+    expect(await submitAndPollDaily(respond(changed), submitArgs, fast)).toMatchObject({
+      status: "unauthenticated",
+      retryable: true,
+      gameId: "game-1",
+    });
+  });
+});
+
 describe("dailyClient: submitAndPollDaily (with fake timers)", () => {
   const baseArgs = {
     dailyPuzzleId: "pid-1",
