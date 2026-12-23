@@ -6,6 +6,7 @@ using LedgerSudoku.Api.Games;
 using LedgerSudoku.Api.Hosting;
 using LedgerSudoku.Api.Messaging;
 using LedgerSudoku.Api.Puzzles;
+using LedgerSudoku.Api.Users;
 using LedgerSudoku.Core.Contracts;
 using LedgerSudoku.Core.Daily;
 using LedgerSudoku.Core.Data;
@@ -100,6 +101,7 @@ app.MapGamesEndpoints();
 app.MapPuzzlesEndpoints();
 app.MapDailyEndpoints();
 app.MapLeaderboardEndpoints();
+app.MapMeEndpoints();
 
 app.Run();
 

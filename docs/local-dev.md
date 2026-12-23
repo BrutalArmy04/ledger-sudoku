@@ -156,6 +156,7 @@ Base URL (local): `http://localhost:5100`. All timestamps are UTC ISO-8601; grid
 | --- | --- | --- | --- | --- |
 | `GET /api/health` | Anonymous | default | `200` | DB-free liveness (never wakes serverless SQL): `{ status, version, commit, environment }` (note: field is `commit`, not `gitCommit`). |
 | `GET /api/health/ready` | Anonymous | default | `200`, `503`, `404` | Exists only when `Health:ExposeReadiness` is `true` (on in Development, off elsewhere); otherwise `404` without touching SQL. SQL readiness probe (`SELECT 1`, 3 s timeout): `{ status: "ready"\|"unhealthy", checks: { sql: "ok"\|"unavailable" } }`. |
+| `GET /api/me` | Bearer | `no-store` | `200`, `401` | The caller's public name, as other players see it: `{ displayName }`. Read from the token, so it never touches SQL. |
 | `POST /api/games` | Bearer | default | `201`, `200`, `400`, `401`, `409` | Sync a finished classic (`Won` or `Abandoned`) game. Idempotent on client GUID `id` (`201 created` + `Location: /api/games/{id}`; `200 duplicate` on identical replay; `409` on different payload or different user). Rejects non-null `dailyPuzzleId` (`400`). |
 | `GET /api/games` | Bearer | default | `200`, `400`, `401` | Caller's paged game history (`?limit=50&offset=0`; `limit` `1..100`, `offset >= 0`): `{ items: GameDto[], total, limit, offset }`. Includes both classic and verified Daily games. |
 | `GET /api/games/{id:guid}` | Bearer | default | `200`, `401`, `404` | Caller's single `GameDto`; returns `404` if missing or owned by another user. |
