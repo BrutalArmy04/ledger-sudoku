@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { createApiClient } from "./apiClient.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { SERVER_WAKE_TIMEOUT_MS, createApiClient } from "./apiClient.js";
 import { PERSONAS, STORAGE_KEY_DEV_PERSONA, authHeaderFor, createDevAuth } from "./devAuth.js";
 
 function authFor(persona) {
@@ -195,7 +195,7 @@ describe("apiClient", () => {
     );
     const c1 = createApiClient({ baseUrl: "http://localhost:5100", fetchImpl: fetchSlow });
     const timedOut = await c1.request("GET", "/api/puzzles/Easy", { timeoutMs: 25 });
-    expect(timedOut).toEqual({ ok: false, status: 0, data: null, unavailable: true });
+    expect(timedOut).toEqual({ ok: false, status: 0, data: null, unavailable: true, timedOut: true });
 
     const fetchFail = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
     const c2 = createApiClient({ baseUrl: "http://localhost:5100", fetchImpl: fetchFail });
@@ -317,5 +317,105 @@ describe("apiClient: account binding", () => {
     values.clear();
     expect(auth.getCurrentOid()).toBeNull();
     expect(await auth.getAuthorization()).toBeNull();
+  });
+});
+
+describe("apiClient: limits and Cancel", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const never = () => new Promise(() => {});
+  const hangingFetch = () => vi.fn(never);
+
+  // Every place where a request can hang: the token, the network and the Electron bridge.
+  const hangingClients = () => {
+    const signedIn = authFor(PERSONAS[0]);
+    return {
+      token: createApiClient({
+        baseUrl: "https://api.test",
+        fetchImpl: hangingFetch(),
+        auth: { ...signedIn, getAuthorization: never },
+      }),
+      network: createApiClient({ baseUrl: "https://api.test", fetchImpl: hangingFetch(), auth: signedIn }),
+      bridge: createApiClient({ bridge: { request: vi.fn(never) }, auth: signedIn }),
+    };
+  };
+
+  it.each(["token", "network", "bridge"])("ends at the limit while the %s hangs", async (where) => {
+    vi.useFakeTimers();
+    let result = null;
+    hangingClients()
+      [where].request("POST", "/api/games", { auth: true, timeoutMs: SERVER_WAKE_TIMEOUT_MS })
+      .then((res) => {
+        result = res;
+      });
+
+    await vi.advanceTimersByTimeAsync(119_999);
+    expect(result).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(result).toMatchObject({ ok: false, status: 0, unavailable: true, timedOut: true });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each(["token", "network", "bridge"])("ends at once on Cancel while the %s hangs", async (where) => {
+    const controller = new AbortController();
+    const pending = hangingClients()[where].request("POST", "/api/games", {
+      auth: true,
+      timeoutMs: SERVER_WAKE_TIMEOUT_MS,
+      signal: controller.signal,
+    });
+    controller.abort();
+
+    const result = await pending;
+    expect(result).toMatchObject({ ok: false, status: 0, cancelled: true });
+    expect(result.timedOut).toBeUndefined();
+  });
+
+  it("sends nothing if the token arrives after Cancel", async () => {
+    let giveToken;
+    const fetchImpl = hangingFetch();
+    const controller = new AbortController();
+    const client = createApiClient({
+      baseUrl: "https://api.test",
+      fetchImpl,
+      auth: {
+        getCurrentOid: () => "dev-alice",
+        getAuthorization: () => new Promise((resolve) => (giveToken = resolve)),
+      },
+    });
+
+    const pending = client.request("POST", "/api/daily/submit", { auth: true, signal: controller.signal });
+    controller.abort();
+    await pending;
+    giveToken({ oid: "dev-alice", header: "Bearer late" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("aborts the network request on Cancel and sends nothing when already cancelled", async () => {
+    const fetchImpl = hangingFetch();
+    const client = createApiClient({ baseUrl: "https://api.test", fetchImpl });
+    const controller = new AbortController();
+    const pending = client.request("GET", "/api/daily", { signal: controller.signal });
+    controller.abort();
+    await pending;
+    expect(fetchImpl.mock.calls[0][1].signal.aborted).toBe(true);
+
+    expect(await client.request("GET", "/api/daily", { signal: controller.signal })).toMatchObject({
+      cancelled: true,
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails at once when the network fails, without waiting for the limit", async () => {
+    vi.useFakeTimers();
+    const fetchImpl = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    const client = createApiClient({ baseUrl: "https://api.test", fetchImpl });
+
+    const result = await client.request("GET", "/api/daily", { timeoutMs: SERVER_WAKE_TIMEOUT_MS });
+    expect(result).toEqual({ ok: false, status: 0, data: null, unavailable: true });
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

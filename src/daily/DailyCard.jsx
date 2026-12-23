@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { fetchDailyMetadata } from "../lib/leaderboardClient.js";
+import { WAKING_UP_MESSAGE, useSlowNotice } from "../lib/useSlowNotice.js";
 
 export default function DailyCard({
   T,
@@ -11,14 +12,21 @@ export default function DailyCard({
   onLeaderboard,
 }) {
   const [state, setState] = useState({ status: "loading", daily: null });
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const { isSlow } = useSlowNotice(state.status === "loading");
   const fs = (px) => Math.round(px * fontScale);
 
+  const retry = useCallback(() => {
+    setState({ status: "loading", daily: null });
+    setReloadNonce((n) => n + 1);
+  }, []);
+
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
 
     async function load() {
-      const res = await fetchDailyMetadata(apiClient);
-      if (cancelled) return;
+      const res = await fetchDailyMetadata(apiClient, { signal: controller.signal });
+      if (controller.signal.aborted) return;
       if (res.ok) {
         setState({ status: "ready", daily: res.daily });
       } else {
@@ -27,10 +35,8 @@ export default function DailyCard({
     }
 
     load();
-    return () => {
-      cancelled = true;
-    };
-  }, [apiClient]);
+    return () => controller.abort();
+  }, [apiClient, reloadNonce]);
 
   if (state.status === "loading") {
     return (
@@ -38,7 +44,7 @@ export default function DailyCard({
         data-testid="daily-card"
         style={{ width: "100%", maxWidth: 380, marginTop: 14, textAlign: "center", fontSize: fs(12), color: T.textMuted }}
       >
-        Checking today&apos;s Daily…
+        {isSlow ? WAKING_UP_MESSAGE : "Checking today's Daily…"}
       </div>
     );
   }
@@ -60,7 +66,13 @@ export default function DailyCard({
         data-testid="daily-card"
         style={{ width: "100%", maxWidth: 380, marginTop: 14, textAlign: "center", fontSize: fs(13), color: T.textMuted }}
       >
-        Daily unavailable
+        {state.status === "timeout" ? "The server did not respond." : "Daily unavailable"}{" "}
+        <button
+          onClick={retry}
+          style={{ background: "none", border: "none", padding: 0, color: T.accent, fontSize: fs(13), fontWeight: 600 }}
+        >
+          Retry
+        </button>
       </div>
     );
   }

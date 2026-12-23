@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { SERVER_WAKE_TIMEOUT_MS } from "./apiClient.js";
 import {
   STORAGE_KEY_ACTIVE_GAME,
   STORAGE_KEY_SYNC_QUEUE,
@@ -399,6 +400,97 @@ describe("syncQueue: createSyncFlusher", () => {
     const result = await p1;
     expect(result).toEqual({ sent: 1, dropped: 0, remaining: 0 });
     expect(client.request).toHaveBeenCalledTimes(1);
+  });
+
+  describe("while a request waits for a paused server", () => {
+    const CREATED = { ok: true, status: 201, data: null, unavailable: false };
+    const TIMED_OUT = { ok: false, status: 0, data: null, unavailable: true, timedOut: true };
+
+    // A client whose answers the test gives one by one.
+    function setup(...ids) {
+      const storage = makeStorage();
+      ids.forEach((id) => seedRecord(storage, id, "dev-alice"));
+      const answers = [];
+      const client = {
+        isAvailable: () => true,
+        request: vi.fn(() => new Promise((resolve) => answers.push(resolve))),
+      };
+      const flusher = createSyncFlusher({ storage, client, getCurrentOid: () => "dev-alice" });
+      return {
+        storage,
+        client,
+        flusher,
+        finishGame(id) {
+          seedRecord(storage, id, "dev-alice");
+          flusher.flush();
+        },
+        async answer(response) {
+          answers.shift()(response);
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        },
+        sent: () => client.request.mock.calls.map((call) => call[2].body.id),
+      };
+    }
+
+    it("gives the server time to wake up", () => {
+      const t = setup("old-1");
+      t.flusher.flush();
+      expect(t.client.request.mock.calls[0][2].timeoutMs).toBe(SERVER_WAKE_TIMEOUT_MS);
+    });
+
+    it("finishing a game returns at once and does not start a second request", () => {
+      const t = setup("old-1");
+      t.flusher.flush();
+      t.finishGame("new-1");
+
+      expect(t.sent()).toEqual(["old-1"]);
+      expect(readQueue(t.storage).map((r) => r.id)).toEqual(["old-1", "new-1"]);
+    });
+
+    it.each([
+      ["succeeds", CREATED],
+      ["times out", TIMED_OUT],
+      ["is refused", { ok: false, status: 401, data: null, unavailable: false }],
+    ])("a game finished meanwhile goes next when the request %s", async (_name, response) => {
+      const t = setup("old-1", "old-2", "old-3");
+      t.flusher.flush();
+      t.finishGame("new-1");
+      await t.answer(response);
+
+      expect(t.sent()).toEqual(["old-1", "new-1"]);
+    });
+
+    it("sends the older games once the new one shows that the server is awake", async () => {
+      const t = setup("old-1", "old-2");
+      const done = t.flusher.flush();
+      t.finishGame("new-1");
+      await t.answer(TIMED_OUT);
+      await t.answer(CREATED);
+      await t.answer(CREATED);
+      await t.answer(CREATED);
+
+      expect(await done).toEqual({ sent: 3, dropped: 0, remaining: 0 });
+      expect(t.sent()).toEqual(["old-1", "new-1", "old-2", "old-1"]);
+    });
+
+    it("stops when the server stays silent, and keeps every game", async () => {
+      const t = setup("old-1", "old-2");
+      const done = t.flusher.flush();
+      await t.answer(TIMED_OUT);
+
+      expect(await done).toEqual({ sent: 0, dropped: 0, remaining: 2 });
+      expect(t.sent()).toEqual(["old-1"]);
+    });
+
+    it("a game from another account is not sent, however long the wait was", async () => {
+      const t = setup("old-1");
+      const done = t.flusher.flush();
+      seedRecord(t.storage, "bob-1", "dev-bob");
+      await t.answer(CREATED);
+
+      expect(await done).toEqual({ sent: 1, dropped: 0, remaining: 1 });
+      expect(t.sent()).toEqual(["old-1"]);
+    });
   });
 
   it("aborts mid-flush if another tab switches persona so no record is sent under the wrong oid", async () => {

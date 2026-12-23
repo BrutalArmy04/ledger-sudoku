@@ -1,5 +1,9 @@
 import { createDevAuth, isDevAuthEnabled } from "./devAuth.js";
 
+// A paused database needs about a minute to wake up, and the API keeps retrying for that long.
+// Used by every request that may be the first one to reach it.
+export const SERVER_WAKE_TIMEOUT_MS = 120_000;
+
 function normalizeBaseUrl(baseUrl) {
   if (typeof baseUrl !== "string") return "";
   return baseUrl.trim().replace(/\/+$/, "");
@@ -73,17 +77,16 @@ export function createApiClient({
     return hasBridge || normalizedBaseUrl.length > 0;
   }
 
-  async function request(method, path, { body, auth = false, expectedOid = null, timeoutMs = 5000 } = {}) {
-    if (!isAvailable()) {
-      return { ok: false, status: 0, data: null, unavailable: true };
-    }
-
+  async function send(method, path, { body, auth, expectedOid, timeoutMs }, abortSignal) {
     const headers = {};
     if (auth) {
       const { header, failure } = await authorize(authProvider, expectedOid);
       if (failure) return { ...failure };
       headers.Authorization = header;
     }
+
+    // Getting the token can outlast the limit or a Cancel. Then nothing may be sent any more.
+    if (abortSignal.aborted) return { ...UNAVAILABLE };
 
     let serializedBody;
     if (body !== undefined) {
@@ -119,14 +122,12 @@ export function createApiClient({
       return { ok: false, status: 0, data: null, unavailable: true };
     }
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await fetchImpl(`${normalizedBaseUrl}${path}`, {
         method,
         headers,
         body: serializedBody,
-        signal: controller.signal,
+        signal: abortSignal,
       });
       const text = await response.text();
       const data = parseJsonBody(text);
@@ -138,8 +139,42 @@ export function createApiClient({
       };
     } catch {
       return { ok: false, status: 0, data: null, unavailable: true };
+    }
+  }
+
+  // Always settles within `timeoutMs`, or at once when `signal` aborts, whatever it waits for.
+  // After that the server may still finish the request, so "no answer" never means "not done".
+  async function request(
+    method,
+    path,
+    { body, auth = false, expectedOid = null, timeoutMs = 5000, signal = null } = {}
+  ) {
+    if (!isAvailable()) {
+      return { ok: false, status: 0, data: null, unavailable: true };
+    }
+    if (signal?.aborted) return { ...UNAVAILABLE, cancelled: true };
+
+    const controller = new AbortController();
+    let timer;
+    let onCancel;
+    const stopped = new Promise((resolve) => {
+      const stop = (reason) => {
+        resolve({ ...UNAVAILABLE, ...reason });
+        controller.abort();
+      };
+      timer = setTimeout(() => stop({ timedOut: true }), timeoutMs);
+      onCancel = () => stop({ cancelled: true });
+      signal?.addEventListener("abort", onCancel, { once: true });
+    });
+
+    try {
+      return await Promise.race([
+        stopped,
+        send(method, path, { body, auth, expectedOid, timeoutMs }, controller.signal),
+      ]);
     } finally {
       clearTimeout(timer);
+      signal?.removeEventListener("abort", onCancel);
     }
   }
 

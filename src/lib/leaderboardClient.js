@@ -1,3 +1,5 @@
+import { SERVER_WAKE_TIMEOUT_MS } from "./apiClient.js";
+
 export function parseDailyMetadata(data) {
   if (!data || typeof data !== "object" || Array.isArray(data)) return null;
   const { dailyPuzzleId, date, difficulty, clueCount } = data;
@@ -62,12 +64,19 @@ export function parseLeaderboardResponse(data) {
   };
 }
 
-export async function fetchDailyMetadata(client) {
+export async function fetchDailyMetadata(client, { signal } = {}) {
   if (!client || typeof client.isAvailable !== "function" || !client.isAvailable()) {
     return { ok: false, kind: "unavailable" };
   }
 
-  const res = await client.request("GET", "/api/daily", { auth: false });
+  const res = await client.request("GET", "/api/daily", {
+    auth: false,
+    timeoutMs: SERVER_WAKE_TIMEOUT_MS,
+    signal,
+  });
+  if (res?.timedOut) {
+    return { ok: false, kind: "timeout" };
+  }
   if (!res || res.unavailable || res.status === 0) {
     return { ok: false, kind: "unavailable" };
   }
@@ -85,13 +94,20 @@ export async function fetchDailyMetadata(client) {
   return { ok: true, daily };
 }
 
-export async function fetchLeaderboard(client, { limit = 50 } = {}) {
+export async function fetchLeaderboard(client, { limit = 50, signal } = {}) {
   if (!client || typeof client.isAvailable !== "function" || !client.isAvailable()) {
     return { ok: false, kind: "unavailable" };
   }
 
   const safeLimit = Number.isInteger(limit) && limit >= 1 && limit <= 100 ? limit : 50;
-  const res = await client.request("GET", `/api/leaderboard?limit=${safeLimit}`, { auth: false });
+  const res = await client.request("GET", `/api/leaderboard?limit=${safeLimit}`, {
+    auth: false,
+    timeoutMs: SERVER_WAKE_TIMEOUT_MS,
+    signal,
+  });
+  if (res?.timedOut) {
+    return { ok: false, kind: "timeout" };
+  }
   if (!res || res.unavailable || res.status === 0) {
     return { ok: false, kind: "unavailable" };
   }

@@ -1,11 +1,22 @@
+import { SERVER_WAKE_TIMEOUT_MS } from "./apiClient.js";
 import { parseGrid, serializeGrid } from "./gridFormat.js";
 import { generateGameId } from "./syncQueue.js";
 
 export const DEFAULT_POLL_INTERVAL_MS = 1000;
 export const DEFAULT_MAX_POLLS = 10;
 
-function defaultSleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function defaultSleep(ms, signal) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        resolve();
+      },
+      { once: true }
+    );
+  });
 }
 
 function extractProblemMessage(data) {
@@ -25,12 +36,36 @@ function isSignInRefused(res) {
   return !res.unauthenticated && (res.status === 401 || res.status === 403);
 }
 
-export async function startDailyPuzzle(client, { expectedOid } = {}) {
+export async function startDailyPuzzle(client, { expectedOid, signal } = {}) {
   if (!client || typeof client.isAvailable !== "function" || !client.isAvailable()) {
     return { ok: false, kind: "unavailable", message: "Daily puzzle is unavailable while offline." };
   }
 
-  const res = await client.request("POST", "/api/daily/start", { auth: true, expectedOid });
+  const res = await client.request("POST", "/api/daily/start", {
+    auth: true,
+    expectedOid,
+    timeoutMs: SERVER_WAKE_TIMEOUT_MS,
+    signal,
+  });
+
+  // Without an answer the attempt may exist all the same. Starting again returns that attempt.
+  if (res.cancelled) {
+    return {
+      ok: false,
+      kind: "cancelled",
+      message: "Cancelled. If the puzzle had already opened on the server, your time is running.",
+    };
+  }
+
+  if (res.timedOut) {
+    return {
+      ok: false,
+      kind: "timeout",
+      retryable: true,
+      message:
+        "The server did not respond. If the puzzle had already opened there, your time is running.",
+    };
+  }
 
   if (res.accountChanged) {
     return { ok: false, kind: "account_changed", message: "The account changed. Please try again." };
@@ -40,6 +75,7 @@ export async function startDailyPuzzle(client, { expectedOid } = {}) {
     return {
       ok: false,
       kind: "sign_in_refused",
+      retryable: true,
       message: "The server could not confirm your sign-in. Please try again.",
     };
   }
@@ -56,6 +92,7 @@ export async function startDailyPuzzle(client, { expectedOid } = {}) {
     return {
       ok: false,
       kind: "unavailable",
+      retryable: true,
       message: "Daily puzzle is unavailable while offline.",
     };
   }
@@ -125,6 +162,10 @@ export async function startDailyPuzzle(client, { expectedOid } = {}) {
   };
 }
 
+// Sends a solved Daily and waits for the result.
+// `checkFirst` is for a retry: an earlier attempt without an answer may still have been accepted,
+// so the server is asked about this `gameId` before anything is sent again.
+// `onPhase` reports what is being waited for: "checking", "submitting" or "verifying".
 export async function submitAndPollDaily(
   client,
   { dailyPuzzleId, token, grid, clientSeconds = 0, gameId, expectedOid },
@@ -133,35 +174,132 @@ export async function submitAndPollDaily(
     maxPolls = DEFAULT_MAX_POLLS,
     sleep = defaultSleep,
     generateId = generateGameId,
+    checkFirst = false,
+    signal = null,
+    onPhase = () => {},
   } = {}
 ) {
   const id = typeof gameId === "string" && gameId.length > 0 ? gameId : generateId();
+  const outcome = (status, details) => ({ status, gameId: id, dailyPuzzleId, ...details });
+  const signedIn = { auth: true, expectedOid, signal };
+  const getStatus = (options) =>
+    client.request("GET", `/api/daily/status/${id}`, { ...signedIn, ...options });
 
   if (!client || typeof client.isAvailable !== "function" || !client.isAvailable()) {
-    return {
-      status: "network_error",
-      gameId: id,
-      dailyPuzzleId,
+    return outcome("network_error", {
       retryable: true,
       message: "Could not reach the server. Your board is kept — please retry.",
-    };
+    });
   }
 
   let submittedGrid;
   try {
     submittedGrid = typeof grid === "string" ? grid : serializeGrid(grid);
   } catch {
-    return {
-      status: "rejected",
-      gameId: id,
-      dailyPuzzleId,
-      message: "Board could not be serialized for submission.",
-    };
+    return outcome("rejected", { message: "Board could not be serialized for submission." });
   }
 
-  const signedIn = { auth: true, expectedOid };
+  // The final result in a status response, or null.
+  function finalResult(res) {
+    if (!res.ok || !res.data || typeof res.data !== "object") return null;
+    if (res.data.status === "verified") {
+      return outcome("verified", {
+        serverElapsedSeconds: res.data.serverElapsedSeconds,
+        verifiedAtUtc: res.data.verifiedAtUtc || null,
+      });
+    }
+    if (res.data.status === "rejected") {
+      return outcome("rejected", { message: "Your submission was rejected during verification." });
+    }
+    return null;
+  }
+
+  // The request brought no usable answer. The board and the game id stay, so all of these can be retried.
+  function notAnswered(res) {
+    if (res.cancelled) {
+      return outcome("unconfirmed", {
+        retryable: true,
+        message: "Stopped waiting. The server may already have your solution. Retry checks that first.",
+      });
+    }
+    if (res.timedOut) {
+      return outcome("unconfirmed", {
+        retryable: true,
+        message: "The server did not respond. It may already have your solution. Retry checks that first.",
+      });
+    }
+    if (res.accountChanged) {
+      return outcome("unauthenticated", {
+        retryable: true,
+        message: "This Daily belongs to another account. Switch back to it, then retry.",
+      });
+    }
+    if (isSignInRefused(res)) {
+      return outcome("network_error", {
+        retryable: true,
+        message: "The server could not confirm your sign-in. Your board is kept — please retry.",
+      });
+    }
+    if (res.unauthenticated) {
+      return outcome("unauthenticated", {
+        retryable: true,
+        message: "Sign in to submit your Daily puzzle.",
+      });
+    }
+    if (res.unavailable || res.status === 0 || res.status >= 500) {
+      return outcome("network_error", {
+        retryable: true,
+        message: "Could not reach the server. Your board is kept — please retry.",
+      });
+    }
+    return outcome("network_error", { retryable: true, message: "Submission failed. Please retry." });
+  }
+
+  // Resolves to the final result, or to null if there is none yet.
+  async function waitForResult() {
+    onPhase("verifying");
+    const polls = Math.max(1, Math.trunc(maxPolls));
+    for (let attempt = 0; attempt < polls; attempt++) {
+      if (attempt > 0) {
+        await sleep(pollIntervalMs, signal);
+      }
+      if (signal?.aborted) return null;
+
+      const statusRes = await getStatus();
+      if (statusRes.unauthenticated || statusRes.accountChanged) {
+        return outcome("unauthenticated", {
+          retryable: true,
+          message: "Sign in to check your Daily result.",
+        });
+      }
+
+      const result = finalResult(statusRes);
+      if (result) return result;
+    }
+    return null;
+  }
+
+  if (checkFirst) {
+    onPhase("checking");
+    const statusRes = await getStatus({ timeoutMs: SERVER_WAKE_TIMEOUT_MS });
+    const known = finalResult(statusRes);
+    if (known) return known;
+
+    if (statusRes.ok && statusRes.data?.status === "pending") {
+      const result = await waitForResult();
+      if (result) return result;
+      if (signal?.aborted) return notAnswered({ cancelled: true });
+      // Still pending: the server may have noted the attempt but stopped before queueing it.
+      // Sending it again is safe, because the server scores each Daily only once per player.
+    } else if (statusRes.status !== 404) {
+      return notAnswered(statusRes);
+    }
+  }
+
+  onPhase("submitting");
   const submitRes = await client.request("POST", "/api/daily/submit", {
     ...signedIn,
+    timeoutMs: SERVER_WAKE_TIMEOUT_MS,
     body: {
       gameId: id,
       dailyPuzzleId,
@@ -171,128 +309,22 @@ export async function submitAndPollDaily(
     },
   });
 
-  if (submitRes.accountChanged) {
-    return {
-      status: "unauthenticated",
-      gameId: id,
-      dailyPuzzleId,
-      retryable: true,
-      message: "This Daily belongs to another account. Switch back to it, then retry.",
-    };
-  }
-
-  if (isSignInRefused(submitRes)) {
-    return {
-      status: "network_error",
-      gameId: id,
-      dailyPuzzleId,
-      retryable: true,
-      message: "The server could not confirm your sign-in. Your board is kept — please retry.",
-    };
-  }
-
-  if (submitRes.unauthenticated) {
-    return {
-      status: "unauthenticated",
-      gameId: id,
-      dailyPuzzleId,
-      retryable: true,
-      message: "Sign in to submit your Daily puzzle.",
-    };
-  }
-
   if (submitRes.status === 409) {
     // If a retry hit 409 because our earlier submission was already verified,
     // recover the verified server elapsed time from /status/{gameId}.
-    const statusRes = await client.request("GET", `/api/daily/status/${id}`, signedIn);
-    if (statusRes.ok && statusRes.data && statusRes.data.status === "verified") {
-      return {
-        status: "verified",
-        gameId: id,
-        dailyPuzzleId,
-        serverElapsedSeconds: statusRes.data.serverElapsedSeconds,
-        verifiedAtUtc: statusRes.data.verifiedAtUtc || null,
-      };
-    }
-    return {
-      status: "already_completed",
-      gameId: id,
-      dailyPuzzleId,
-      message: "Already completed today.",
-    };
-  }
-
-  if (submitRes.unavailable || submitRes.status === 0 || submitRes.status >= 500) {
-    return {
-      status: "network_error",
-      gameId: id,
-      dailyPuzzleId,
-      retryable: true,
-      message: "Could not reach the server. Your board is kept — please retry.",
-    };
+    const result = finalResult(await getStatus());
+    return result?.status === "verified"
+      ? result
+      : outcome("already_completed", { message: "Already completed today." });
   }
 
   if (submitRes.status === 400) {
-    return {
-      status: "rejected",
-      gameId: id,
-      dailyPuzzleId,
+    return outcome("rejected", {
       message: extractProblemMessage(submitRes.data) || "Submission was rejected by the server.",
-    };
+    });
   }
 
-  if (!submitRes.ok) {
-    return {
-      status: "network_error",
-      gameId: id,
-      dailyPuzzleId,
-      retryable: true,
-      message: "Submission failed. Please retry.",
-    };
-  }
+  if (!submitRes.ok) return notAnswered(submitRes);
 
-  const polls = Math.max(1, Math.trunc(maxPolls));
-  for (let attempt = 0; attempt < polls; attempt++) {
-    if (attempt > 0) {
-      await sleep(pollIntervalMs);
-    }
-
-    const statusRes = await client.request("GET", `/api/daily/status/${id}`, signedIn);
-
-    if (statusRes.unauthenticated || statusRes.accountChanged) {
-      return {
-        status: "unauthenticated",
-        gameId: id,
-        dailyPuzzleId,
-        message: "Sign in to check your Daily result.",
-      };
-    }
-
-    if (statusRes.ok && statusRes.data && typeof statusRes.data === "object") {
-      if (statusRes.data.status === "verified") {
-        return {
-          status: "verified",
-          gameId: id,
-          dailyPuzzleId,
-          serverElapsedSeconds: statusRes.data.serverElapsedSeconds,
-          verifiedAtUtc: statusRes.data.verifiedAtUtc || null,
-        };
-      }
-      if (statusRes.data.status === "rejected") {
-        return {
-          status: "rejected",
-          gameId: id,
-          dailyPuzzleId,
-          message: "Your submission was rejected during verification.",
-        };
-      }
-    }
-  }
-
-  return {
-    status: "pending_timeout",
-    gameId: id,
-    dailyPuzzleId,
-    message: "Submitted — result pending.",
-  };
+  return (await waitForResult()) ?? outcome("pending_timeout", { message: "Submitted — result pending." });
 }

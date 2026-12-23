@@ -1,4 +1,5 @@
 import React from "react";
+import { useSlowNotice } from "../lib/useSlowNotice.js";
 
 function formatTime(totalSeconds) {
   const safe = Math.max(0, Math.trunc(totalSeconds || 0));
@@ -14,18 +15,31 @@ export default function DailyResultOverlay({
   difficulty,
   outcome,
   onRetry,
+  onCancel,
   onLeaderboard,
   onMenu,
 }) {
   const fs = (px) => Math.round(px * fontScale);
   const status = outcome?.status || "submitting";
+  const phase = outcome?.phase ?? null;
+  const { isSlow } = useSlowNotice(status === "submitting", phase);
 
   let heading = "Verifying…";
   let body = "Checking your Daily solution with the server.";
   let timeText = null;
   let headingColor = T.accent;
 
-  if (status === "verified") {
+  if (status === "submitting" && phase === "submitting") {
+    heading = "Submitting…";
+    body = isSlow
+      ? "Submitting your solution. The server is waking up."
+      : "Submitting your solution.";
+  } else if (status === "submitting" && phase === "checking") {
+    heading = "Checking…";
+    body = isSlow
+      ? "Checking whether the server already has your solution. The server is waking up."
+      : "Checking whether the server already has your solution.";
+  } else if (status === "verified") {
     heading = "Daily Verified";
     timeText = formatTime(outcome.serverElapsedSeconds);
     body = `Official server time · ${difficulty}`;
@@ -43,6 +57,9 @@ export default function DailyResultOverlay({
     heading = "Sign In Required";
     headingColor = T.error;
     body = outcome.message || "Sign in to submit your Daily puzzle.";
+  } else if (status === "unconfirmed") {
+    heading = "Not Confirmed Yet";
+    body = outcome.message;
   } else if (status === "network_error") {
     heading = "Could Not Submit";
     headingColor = T.error;
@@ -105,6 +122,22 @@ export default function DailyResultOverlay({
             }}
           >
             Leaderboard
+          </button>
+        )}
+        {status === "submitting" && isSlow && onCancel && (
+          <button
+            onClick={onCancel}
+            style={{
+              background: "transparent",
+              color: T.text,
+              border: `1px solid ${T.border}`,
+              borderRadius: 8,
+              padding: "10px 18px",
+              fontWeight: 600,
+              fontSize: fs(14),
+            }}
+          >
+            Cancel
           </button>
         )}
         {status !== "submitting" && (
