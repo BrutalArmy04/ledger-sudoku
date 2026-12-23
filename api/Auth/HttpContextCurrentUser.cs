@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using LedgerSudoku.Core.Users;
 
 namespace LedgerSudoku.Api.Auth;
 
@@ -17,9 +18,9 @@ public sealed class HttpContextCurrentUser(IHttpContextAccessor httpContextAcces
         get
         {
             var oid = Oid;
-            return Principal?.FindFirstValue(LedgerClaimTypes.Name)
-                ?? Principal?.FindFirstValue(ClaimTypes.Name)
-                ?? oid;
+            string? name = Principal?.FindFirstValue(LedgerClaimTypes.Name)
+                ?? Principal?.FindFirstValue(ClaimTypes.Name);
+            return PublicDisplayName.From(name, oid);
         }
     }
 

@@ -9,14 +9,14 @@ public static class UserUpserter
     public static async Task UpsertAsync(
         AppDbContext db,
         string oid,
-        string displayName,
+        string? displayName,
         DateTime nowUtc,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentException.ThrowIfNullOrWhiteSpace(oid);
 
-        string normalizedName = NormalizeDisplayName(displayName, oid);
+        string normalizedName = PublicDisplayName.From(displayName, oid);
 
         var updated = await db.Users
             .Where(u => u.Oid == oid)
@@ -57,27 +57,5 @@ public static class UserUpserter
                         .SetProperty(u => u.LastSeenAtUtc, nowUtc),
                     ct);
         }
-    }
-
-    internal static string NormalizeDisplayName(string? displayName, string oid)
-    {
-        string? trimmed = displayName?.Trim();
-        if (string.IsNullOrEmpty(trimmed))
-        {
-            return oid;
-        }
-
-        if (trimmed.Length <= GameConstants.MaxDisplayNameLength)
-        {
-            return trimmed;
-        }
-
-        int cut = GameConstants.MaxDisplayNameLength;
-        if (char.IsHighSurrogate(trimmed[cut - 1]))
-        {
-            cut--;
-        }
-
-        return trimmed[..cut].TrimEnd();
     }
 }

@@ -93,7 +93,7 @@ public sealed class UserUpserterTests(LocalDbFixture fixture)
     }
 
     [Fact]
-    public async Task UpsertAsync_WhitespaceOnlyName_FallsBackToOid()
+    public async Task UpsertAsync_WhitespaceOnlyName_StoresGeneratedNameInsteadOfOid()
     {
         string oid = $"upsert-blank-{Guid.NewGuid():N}";
         DateTime nowUtc = new(2026, 12, 15, 12, 3, 0, DateTimeKind.Utc);
@@ -106,7 +106,8 @@ public sealed class UserUpserterTests(LocalDbFixture fixture)
         await using (var db = fixture.CreateDbContext())
         {
             var stored = await db.Users.AsNoTracking().SingleAsync(u => u.Oid == oid);
-            Assert.Equal(oid, stored.DisplayName);
+            Assert.Equal(PublicDisplayName.From(null, oid), stored.DisplayName);
+            Assert.DoesNotContain(oid, stored.DisplayName, StringComparison.OrdinalIgnoreCase);
         }
     }
 
