@@ -37,8 +37,7 @@ public static class AuthExtensions
         }
         else if (string.Equals(mode, EntraMode, StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException(
-                "Entra authentication is not configured yet. Configure Entra External ID before running with Auth:Mode 'Entra'.");
+            services.AddEntraAuthentication(EntraAuthSettings.Read(configuration));
         }
         else
         {

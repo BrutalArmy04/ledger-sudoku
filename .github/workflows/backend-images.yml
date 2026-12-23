@@ -3,7 +3,7 @@ name: Backend images
 # Builds the API and migration images and checks them. Nothing is pushed or deployed.
 on:
   push:
-    branches: [feat/azure-ready, azure]
+    branches: [feat/entra-auth, azure]
     paths:
       - 'api/**'
       - 'shared/**'
