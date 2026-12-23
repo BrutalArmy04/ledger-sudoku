@@ -89,7 +89,7 @@ If you prefer starting each process in its own terminal:
    sqllocaldb start MSSQLLocalDB
    dotnet tool run dotnet-ef database update --project shared/LedgerSudoku.Core --startup-project api
    ```
-   `dotnet-ef` and migration bundles get their context from `AppDbContextFactory` in Core, so the API host does not start. The factory reads the `ConnectionStrings__DefaultConnection` environment variable, or uses LocalDB `LedgerSudokuDev` when it is not set. It does not read `appsettings*.json` or user secrets.
+   `dotnet-ef` and migration bundles get their context from `AppDbContextFactory` in Core, so the API host does not start. The factory reads the `ConnectionStrings__DefaultConnection` environment variable, or uses LocalDB `LedgerSudokuDev` when it is not set. Outside Windows, where LocalDB does not exist, a missing value is an error. It does not read `appsettings*.json` or user secrets.
 
    To check for missing migrations, or to build a migration bundle:
    ```powershell
@@ -223,6 +223,39 @@ TLS ends at the ingress, so the API receives plain HTTP. `api/Hosting/ProxyExten
 - `X-Forwarded-For` and `X-Forwarded-Host` are ignored. Do not set `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`: it adds a second middleware that also reads `X-Forwarded-For`.
 - **Do not set an HTTPS port** (`ASPNETCORE_HTTPS_PORT` or `ASPNETCORE_HTTPS_PORTS`). Without one the API never redirects, so health probes over plain HTTP get `200`. The ingress redirects HTTP to HTTPS; keep `allowInsecure` off.
 - In Development none of this runs.
+
+### Container images (API and migrations)
+
+`api/Dockerfile` builds two `linux/amd64` images. Always build from the repository root:
+
+```powershell
+docker build --platform linux/amd64 -f api/Dockerfile --target api --build-arg GIT_COMMIT=$(git rev-parse HEAD) -t ledger-sudoku-api .
+docker build --platform linux/amd64 -f api/Dockerfile --target migrations -t ledger-sudoku-migrations .
+```
+
+- `GIT_COMMIT` is optional: without it `/api/health` shows `unknown`. A value that is not a full 40-character lowercase hash stops the build.
+- Both images run as the non-root user `1654` and have no shell. The API listens on plain HTTP, port `8080`.
+- `.dockerignore` is an allow-list. A new file that the build needs outside `api/` and `shared/` must be added there.
+- `appsettings.Development.json` is not in the image, so setting `ASPNETCORE_ENVIRONMENT=Development` alone does not enable `DevStub` sign-in. Pass each setting as an environment variable.
+
+Migrations: the image applies pending migrations once and exits with `0`, or with another code on failure. It reads the connection string only from the environment and stops if it is missing:
+
+```powershell
+$env:ConnectionStrings__DefaultConnection = "<connection string>"
+docker run --rm -e ConnectionStrings__DefaultConnection ledger-sudoku-migrations
+```
+
+API in Development (`DevStub` sign-in, for local checks only):
+
+```powershell
+docker run --rm -p 8080:8080 -e ConnectionStrings__DefaultConnection `
+  -e ASPNETCORE_ENVIRONMENT=Development -e Auth__Mode=DevStub -e Messaging__Provider=DevFake `
+  -e BlobStorage__ConnectionString=UseDevelopmentStorage=true -e Health__ExposeReadiness=true ledger-sudoku-api
+```
+
+Inside a container `localhost` is the container itself, and LocalDB cannot be reached. Use a SQL Server that the container can reach over the network. In Production the API stops at startup until Entra sign-in is implemented.
+
+The **Backend images** workflow (`.github/workflows/backend-images.yml`) builds both images on GitHub and runs `scripts/verify-images.sh` against a throwaway SQL Server. It pushes and deploys nothing. The results are in the job summary.
 
 ## 8. Client & Operational Notes (M6 Behavior)
 

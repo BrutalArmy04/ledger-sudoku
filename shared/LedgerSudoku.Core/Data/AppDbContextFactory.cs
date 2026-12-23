@@ -13,15 +13,27 @@ public sealed class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbConte
 
     public AppDbContext CreateDbContext(string[] args)
     {
-        string? connectionString = Environment.GetEnvironmentVariable(ConnectionStringVariable);
-        if (string.IsNullOrWhiteSpace(connectionString))
-        {
-            connectionString = LocalDbConnectionString;
-        }
+        string connectionString = ResolveConnectionString(
+            Environment.GetEnvironmentVariable(ConnectionStringVariable),
+            OperatingSystem.IsWindows());
 
         var builder = new DbContextOptionsBuilder<AppDbContext>();
         builder.UseLedgerSqlServer(connectionString);
 
         return new AppDbContext(builder.Options);
+    }
+
+    // LocalDB exists only on Windows. Elsewhere, such as in the migration image, a missing value is an error.
+    public static string ResolveConnectionString(string? configured, bool isWindows)
+    {
+        if (!string.IsNullOrWhiteSpace(configured))
+        {
+            return configured;
+        }
+
+        return isWindows
+            ? LocalDbConnectionString
+            : throw new InvalidOperationException(
+                $"{ConnectionStringVariable} is not set. Set this environment variable to the SQL Server connection string.");
     }
 }

@@ -41,6 +41,29 @@ public sealed class AppDbContextFactoryTests
         Assert.Empty(connection.Password);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void ResolveConnectionString_MissingOutsideWindows_ThrowsInsteadOfUsingLocalDb(string? value)
+    {
+        var error = Assert.Throws<InvalidOperationException>(
+            () => AppDbContextFactory.ResolveConnectionString(value, isWindows: false));
+
+        Assert.Contains($"{AppDbContextFactory.ConnectionStringVariable} is not set", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("(localdb)", error.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ResolveConnectionString_Configured_IsUsedOnEveryPlatform(bool isWindows)
+    {
+        const string configured = "Server=configured.example;Database=ConfiguredDb";
+
+        Assert.Equal(configured, AppDbContextFactory.ResolveConnectionString(configured, isWindows));
+    }
+
     private static AppDbContext CreateWithVariable(string? value)
     {
         string? original = Environment.GetEnvironmentVariable(AppDbContextFactory.ConnectionStringVariable);
