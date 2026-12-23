@@ -6,15 +6,38 @@ using Xunit;
 
 namespace LedgerSudoku.Tests.Auth;
 
-public sealed class EntraAuthTests : IAsyncLifetime
+public sealed class ExternalIdAuthTests() : EntraAuthTests(FakeProvider.ExternalId);
+
+public sealed class PersonalAccountAuthTests() : EntraAuthTests(FakeProvider.PersonalAccounts)
 {
+    // Microsoft signs work accounts with some of the same keys, so the signature alone proves nothing.
+    [Theory]
+    [InlineData("33333333-3333-4333-8333-333333333333", "33333333-3333-4333-8333-333333333333")]
+    [InlineData("33333333-3333-4333-8333-333333333333", "9188040d-6c67-4c5b-b112-36a304b66dad")]
+    [InlineData("9188040d-6c67-4c5b-b112-36a304b66dad", "33333333-3333-4333-8333-333333333333")]
+    public async Task WorkAccountToken_Returns401(string issuerTenant, string tenantId) =>
+        Assert.Equal(HttpStatusCode.Unauthorized, await GetAsync(Tenant.Token(
+            ("iss", $"https://login.microsoftonline.com/{issuerTenant}/v2.0"), ("tid", tenantId))));
+
+    // The web app and the API share one registration, so an ID token has the right audience.
+    [Fact]
+    public async Task IdToken_Returns403() =>
+        Assert.Equal(HttpStatusCode.Forbidden, await GetAsync(Tenant.Token(("scp", null), ("nonce", "n"))));
+}
+
+public abstract class EntraAuthTests(FakeProvider provider) : IAsyncLifetime
+{
+    private const string AuthorityPlaceholder = "{authority}";
+
     // An invalid limit is refused before the database is used, so 400 means the caller was let in.
     private const string ProtectedPath = "/api/games?limit=0";
     private const HttpStatusCode LetIn = HttpStatusCode.BadRequest;
 
-    private readonly FakeEntraTenant _tenant = new();
+    private readonly FakeEntraTenant _tenant = new(provider);
     private WebApplicationFactory<Program> _api = null!;
     private HttpClient _client = null!;
+
+    private protected FakeEntraTenant Tenant => _tenant;
 
     public Task InitializeAsync()
     {
@@ -34,7 +57,7 @@ public sealed class EntraAuthTests : IAsyncLifetime
     {
         { "iss", null },
         { "iss", "https://login.example.test/v2.0" },
-        { "iss", FakeEntraTenant.Authority },
+        { "iss", AuthorityPlaceholder },
         { "aud", null },
         { "aud", "33333333-3333-4333-8333-333333333333" },
         { "aud", $"api://{FakeEntraTenant.ApiClientId}" },
@@ -53,7 +76,8 @@ public sealed class EntraAuthTests : IAsyncLifetime
     [Theory]
     [MemberData(nameof(RejectedClaims))]
     public async Task TokenWithWrongOrMissingClaim_Returns401(string claim, object? value) =>
-        Assert.Equal(HttpStatusCode.Unauthorized, await GetAsync(_tenant.Token((claim, value))));
+        Assert.Equal(HttpStatusCode.Unauthorized, await GetAsync(
+            _tenant.Token((claim, value is AuthorityPlaceholder ? provider.Authority : value))));
 
     [Theory]
     [InlineData(-1, LetIn)]
@@ -85,14 +109,14 @@ public sealed class EntraAuthTests : IAsyncLifetime
     public async Task TokenWithAnotherAlgorithm_Returns401(string algorithm) =>
         Assert.Equal(
             HttpStatusCode.Unauthorized,
-            await GetAsync(_tenant.Sign(FakeEntraTenant.Claims(), _tenant.PublishedKey, algorithm)));
+            await GetAsync(_tenant.Sign(_tenant.Claims(), _tenant.PublishedKey, algorithm)));
 
     [Fact]
     public async Task TokenSignedWithAnotherKey_Returns401()
     {
         using RSA attacker = RSA.Create(2048);
 
-        Assert.Equal(HttpStatusCode.Unauthorized, await GetAsync(_tenant.Sign(FakeEntraTenant.Claims(), attacker)));
+        Assert.Equal(HttpStatusCode.Unauthorized, await GetAsync(_tenant.Sign(_tenant.Claims(), attacker)));
     }
 
     [Fact]
@@ -169,7 +193,7 @@ public sealed class EntraAuthTests : IAsyncLifetime
         Assert.Equal(LetIn, status);
     }
 
-    private async Task<HttpStatusCode> GetAsync(string token)
+    private protected async Task<HttpStatusCode> GetAsync(string token)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, ProtectedPath);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);

@@ -12,8 +12,27 @@ using Microsoft.Extensions.Hosting;
 
 namespace LedgerSudoku.Tests.Auth;
 
+// The addresses and the tenant of one sign-in provider.
+public sealed record FakeProvider(string TenantId, string Authority, string Issuer, string KeysAddress, string UserId)
+{
+    public static readonly FakeProvider ExternalId = new(
+        FakeEntraTenant.TenantId,
+        FakeEntraTenant.Authority,
+        FakeEntraTenant.Issuer,
+        $"https://contoso.ciamlogin.com/{FakeEntraTenant.TenantId}/discovery/v2.0/keys",
+        FakeEntraTenant.UserId);
+
+    // Personal Microsoft accounts: a fixed tenant, and an issuer that differs from the authority.
+    public static readonly FakeProvider PersonalAccounts = new(
+        "9188040d-6c67-4c5b-b112-36a304b66dad",
+        "https://login.microsoftonline.com/consumers/v2.0",
+        "https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0",
+        "https://login.microsoftonline.com/consumers/discovery/v2.0/keys",
+        "00000000-0000-0000-4a1b-2c3d4e5f6071");
+}
+
 // Publishes metadata and signs tokens the way a tenant does. No request leaves the process.
-internal sealed class FakeEntraTenant : HttpMessageHandler
+internal sealed class FakeEntraTenant(FakeProvider? provider = null) : HttpMessageHandler
 {
     public const string TenantId = "11111111-1111-4111-8111-111111111111";
     public const string ApiClientId = "22222222-2222-4222-8222-222222222222";
@@ -21,7 +40,8 @@ internal sealed class FakeEntraTenant : HttpMessageHandler
     public const string Scope = "games.access";
     public const string Issuer = $"https://{TenantId}.ciamlogin.com/{TenantId}/v2.0";
     public const string Authority = $"https://contoso.ciamlogin.com/{TenantId}/v2.0";
-    private const string KeysAddress = $"https://contoso.ciamlogin.com/{TenantId}/discovery/v2.0/keys";
+
+    private readonly FakeProvider _provider = provider ?? FakeProvider.ExternalId;
 
     private (string Id, RSA Key) _current = ("key-1", RSA.Create(2048));
     private int _requests;
@@ -53,6 +73,9 @@ internal sealed class FakeEntraTenant : HttpMessageHandler
                 builder.UseSetting(key, value);
             }
 
+            builder.UseSetting(EntraAuthSettings.AuthorityKey, _provider.Authority);
+            builder.UseSetting(EntraAuthSettings.TenantIdKey, _provider.TenantId);
+
             builder.UseSetting(EntraAuthSettings.UseTokenNameKey, useTokenName);
             builder.UseSetting("Hmac:SigningKey", Convert.ToBase64String(new byte[32]));
             builder.UseSetting("Messaging:Provider", "ServiceBus");
@@ -66,15 +89,15 @@ internal sealed class FakeEntraTenant : HttpMessageHandler
                 options => options.BackchannelHttpHandler = this));
         });
 
-    public static Dictionary<string, object?> Claims(params (string Name, object? Value)[] changes)
+    public Dictionary<string, object?> Claims(params (string Name, object? Value)[] changes)
     {
         DateTimeOffset now = DateTimeOffset.UtcNow;
         var claims = new Dictionary<string, object?>
         {
-            ["iss"] = Issuer,
+            ["iss"] = _provider.Issuer,
             ["aud"] = ApiClientId,
-            ["tid"] = TenantId,
-            ["oid"] = UserId,
+            ["tid"] = _provider.TenantId,
+            ["oid"] = _provider.UserId,
             ["sub"] = "pairwise-subject",
             ["name"] = "Alice",
             ["preferred_username"] = "alice@example.com",
@@ -127,18 +150,22 @@ internal sealed class FakeEntraTenant : HttpMessageHandler
         }
 
         RSAParameters key = _current.Key.ExportParameters(includePrivateParameters: false);
-        object? body = request.RequestUri!.AbsoluteUri switch
+        string address = request.RequestUri!.AbsoluteUri;
+        object? body = null;
+        if (address == $"{_provider.Authority}/.well-known/openid-configuration")
         {
-            $"{Authority}/.well-known/openid-configuration" => new { issuer = Issuer, jwks_uri = KeysAddress },
-            KeysAddress => new
+            body = new { issuer = _provider.Issuer, jwks_uri = _provider.KeysAddress };
+        }
+        else if (address == _provider.KeysAddress)
+        {
+            body = new
             {
                 keys = new[]
                 {
                     new { kty = "RSA", use = "sig", kid = _current.Id, n = Base64Url(key.Modulus!), e = Base64Url(key.Exponent!) }
                 }
-            },
-            _ => null
-        };
+            };
+        }
 
         return Task.FromResult(body is null
             ? new HttpResponseMessage(HttpStatusCode.NotFound)

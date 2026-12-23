@@ -1,3 +1,5 @@
+import { readEntraConfig } from "./auth/entraConfig.js";
+import { createWebAuth } from "./auth/webAuth.js";
 import { createDevAuth, isDevAuthEnabled } from "./devAuth.js";
 
 // A paused database needs about a minute to wake up, and the API keeps retrying for that long.
@@ -181,9 +183,24 @@ export function createApiClient({
   return { isAvailable, request };
 }
 
+// Without the setting, the build leaves MSAL out completely.
+const loadMsal = import.meta.env.VITE_ENTRA_CLIENT_ID ? () => import("@azure/msal-browser") : null;
+
 // Who is signed in: { getCurrentOid(), getAuthorization(oid) }, or null when sign-in is off.
+// Signing in on the web adds more to it (see createWebAuth). The desktop app does not offer it yet.
 export function getDefaultAuth() {
-  return isDevAuthEnabled(import.meta.env || {}) ? createDevAuth(safeLocalStorage) : null;
+  const env = import.meta.env || {};
+  const isDesktop =
+    typeof window !== "undefined" && (Boolean(window.ledgerApi) || window.location?.protocol === "file:");
+  if (!isDesktop) {
+    const { config, problem } = readEntraConfig(env);
+    if (problem) {
+      console.warn(`Sign-in is turned off. ${problem}`);
+      return null;
+    }
+    if (config) return createWebAuth({ config, loadMsal });
+  }
+  return isDevAuthEnabled(env) ? createDevAuth(safeLocalStorage) : null;
 }
 
 export function getDefaultApiClient(auth = null) {

@@ -14,6 +14,7 @@ export default function DailyResultOverlay({
   fontScale = 1,
   difficulty,
   outcome,
+  sessionEnded = false,
   onRetry,
   onCancel,
   onLeaderboard,
@@ -56,7 +57,9 @@ export default function DailyResultOverlay({
   } else if (status === "unauthenticated") {
     heading = "Sign In Required";
     headingColor = T.error;
-    body = outcome.message || "Sign in to submit your Daily puzzle.";
+    body = sessionEnded
+      ? "Your session has ended. Your board is kept: open the game in another tab, sign in there, then press Retry here."
+      : outcome.message || "Sign in to submit your Daily puzzle.";
   } else if (status === "unconfirmed") {
     heading = "Not Confirmed Yet";
     body = outcome.message;

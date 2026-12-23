@@ -45,6 +45,21 @@ describe("dailyClient: startDailyPuzzle", () => {
     });
   });
 
+  it("opens nothing when the sign-in would not last long enough", async () => {
+    const client = { isAvailable: () => true, request: vi.fn() };
+    const refusal = { ok: false, kind: "session_too_short", message: "Sign in again." };
+    const ensureSession = vi.fn(async () => refusal);
+    const { signal } = new AbortController();
+
+    expect(await startDailyPuzzle(client, { signal, ensureSession })).toEqual(refusal);
+    expect(ensureSession).toHaveBeenCalledWith({ signal });
+    expect(client.request).not.toHaveBeenCalled();
+
+    client.request.mockResolvedValue({ ok: false, status: 404, data: null });
+    await startDailyPuzzle(client, { ensureSession: async () => ({ ok: true }) });
+    expect(client.request).toHaveBeenCalledTimes(1);
+  });
+
   it("handles 401 unauthenticated, 404 not found, offline unavailable, and bad clues", async () => {
     const c401 = {
       isAvailable: () => true,

@@ -7,6 +7,7 @@ export default function DailyCard({
   fontScale = 1,
   apiClient,
   persona,
+  signedOutHint = "Pick a persona to play",
   loading,
   onStartDaily,
   onLeaderboard,
@@ -112,7 +113,7 @@ export default function DailyCard({
 
       {!persona && (
         <div style={{ fontSize: fs(12), color: T.textMuted, marginTop: 6 }}>
-          Pick a persona to play
+          {signedOutHint}
         </div>
       )}
 

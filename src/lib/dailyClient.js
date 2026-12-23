@@ -36,9 +36,15 @@ function isSignInRefused(res) {
   return !res.unauthenticated && (res.status === 401 || res.status === 403);
 }
 
-export async function startDailyPuzzle(client, { expectedOid, signal } = {}) {
+// `ensureSession` checks, before anything is opened, that the sign-in lasts long enough.
+export async function startDailyPuzzle(client, { expectedOid, signal, ensureSession } = {}) {
   if (!client || typeof client.isAvailable !== "function" || !client.isAvailable()) {
     return { ok: false, kind: "unavailable", message: "Daily puzzle is unavailable while offline." };
+  }
+
+  if (ensureSession) {
+    const session = await ensureSession({ signal });
+    if (!session.ok) return session;
   }
 
   const res = await client.request("POST", "/api/daily/start", {

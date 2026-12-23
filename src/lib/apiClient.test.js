@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { SERVER_WAKE_TIMEOUT_MS, createApiClient } from "./apiClient.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SERVER_WAKE_TIMEOUT_MS, createApiClient, getDefaultAuth } from "./apiClient.js";
 import { PERSONAS, STORAGE_KEY_DEV_PERSONA, authHeaderFor, createDevAuth } from "./devAuth.js";
 
 function authFor(persona) {
@@ -417,5 +417,71 @@ describe("apiClient: limits and Cancel", () => {
     const result = await client.request("GET", "/api/daily", { timeoutMs: SERVER_WAKE_TIMEOUT_MS });
     expect(result).toEqual({ ok: false, status: 0, data: null, unavailable: true });
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("getDefaultAuth", () => {
+  const CLIENT = "22222222-2222-4222-8222-222222222222";
+  const settings = {
+    VITE_API_URL: "https://api.example.test",
+    VITE_DEV_AUTH: "",
+    VITE_ENTRA_AUTHORITY: "https://login.microsoftonline.com/consumers/v2.0",
+    VITE_ENTRA_TENANT_ID: "9188040d-6c67-4c5b-b112-36a304b66dad",
+    VITE_ENTRA_CLIENT_ID: CLIENT,
+    VITE_ENTRA_API_SCOPE: `api://${CLIENT}/games.access`,
+  };
+  const useSettings = (changes = {}) =>
+    Object.entries({ ...settings, ...changes }).forEach(([name, value]) => vi.stubEnv(name, value));
+  const usePage = (page = {}) =>
+    vi.stubGlobal("window", { location: { href: "https://games.example.test/", protocol: "https:", hash: "" }, ...page });
+  let warn;
+
+  beforeEach(() => {
+    warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("offers web sign-in when everything is configured", () => {
+    useSettings();
+    usePage();
+    expect(getDefaultAuth()).toMatchObject({ provider: "microsoft", signIn: expect.any(Function) });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("is off, with one warning, when a setting is missing or conflicts", () => {
+    usePage();
+    useSettings({ VITE_ENTRA_API_SCOPE: "" });
+    expect(getDefaultAuth()).toBeNull();
+    useSettings({ VITE_DEV_AUTH: "true" });
+    expect(getDefaultAuth()).toBeNull();
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn.mock.calls.flat().join()).not.toContain(CLIENT);
+  });
+
+  it("stays off in the desktop app", () => {
+    useSettings();
+    usePage({ ledgerApi: { request: vi.fn() } });
+    expect(getDefaultAuth()).toBeNull();
+    usePage({ location: { href: "file:///app/index.html", protocol: "file:", hash: "" } });
+    expect(getDefaultAuth()).toBeNull();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("keeps the dev personas", () => {
+    usePage();
+    useSettings({
+      VITE_DEV_AUTH: "true",
+      VITE_ENTRA_AUTHORITY: "",
+      VITE_ENTRA_TENANT_ID: "",
+      VITE_ENTRA_CLIENT_ID: "",
+      VITE_ENTRA_API_SCOPE: "",
+    });
+    const auth = getDefaultAuth();
+    expect(auth).toMatchObject({ getCurrentOid: expect.any(Function) });
+    expect(auth.signIn).toBeUndefined();
   });
 });
