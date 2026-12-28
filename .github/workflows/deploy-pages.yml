@@ -34,6 +34,12 @@ jobs:
 
       - name: Build
         run: npm run build
+        env: # empty until the variables exist, and then the site works without the API
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_ENTRA_AUTHORITY: ${{ vars.VITE_ENTRA_AUTHORITY }}
+          VITE_ENTRA_TENANT_ID: ${{ vars.VITE_ENTRA_TENANT_ID }}
+          VITE_ENTRA_CLIENT_ID: ${{ vars.VITE_ENTRA_CLIENT_ID }}
+          VITE_ENTRA_API_SCOPE: ${{ vars.VITE_ENTRA_API_SCOPE }}
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
