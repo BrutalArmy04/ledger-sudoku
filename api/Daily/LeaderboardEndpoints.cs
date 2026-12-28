@@ -35,6 +35,7 @@ public static class LeaderboardEndpoints
         string? date,
         string? limit,
         DailyReadCache readCache,
+        FirstDailyDate firstDailyDate,
         TimeProvider timeProvider,
         HttpContext httpContext,
         CancellationToken ct)
@@ -75,7 +76,7 @@ public static class LeaderboardEndpoints
             return Results.ValidationProblem(errors);
         }
 
-        LeaderboardSnapshot? leaderboard = parsedDate > today
+        LeaderboardSnapshot? leaderboard = parsedDate > today || parsedDate < firstDailyDate.Value
             ? null
             : await readCache.GetLeaderboardAsync(parsedDate, ct);
 

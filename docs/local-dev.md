@@ -213,6 +213,9 @@ Base URL (local): `http://localhost:5100`. All timestamps are UTC ISO-8601; grid
     - `dev-bob` → `Bob`
     - `dev-charlie` → `Charlie`
     - plus `Signed out` (disables classic sync & Daily play; anonymous Daily metadata, puzzle bank, and leaderboard still work).
+- **First Daily date (`DailyPuzzle:FirstDate`):** Optional, API only. Format `yyyy-MM-dd`.
+  - `GET /api/leaderboard` answers earlier dates with its usual `404`, without touching SQL.
+  - Unset or empty means no minimum. An invalid value stops startup.
 
 ---
 

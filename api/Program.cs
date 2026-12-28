@@ -30,6 +30,7 @@ builder.Services.AddSingleton(BlobServiceClientFactory.Create(builder.Configurat
 builder.Services.AddSingleton<IPuzzleBankStore, BlobPuzzleBankStore>();
 builder.Services.AddSingleton<PuzzleBankReader>();
 builder.Services.AddSingleton<DailyReadCache>();
+builder.Services.AddSingleton(FirstDailyDate.Read(builder.Configuration));
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 if (string.IsNullOrWhiteSpace(connectionString))

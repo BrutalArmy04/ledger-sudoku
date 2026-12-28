@@ -119,6 +119,58 @@ public sealed class DailyReadCacheEndpointTests(LocalDbFixture fixture)
         Assert.Equal(0, app.Connections.Attempts);
     }
 
+    [Fact]
+    public async Task Leaderboard_BeforeFirstDailyDate_Returns404WithoutSql()
+    {
+        DateOnly earlier = NextDate();
+        DateOnly firstDate = earlier.AddDays(1);
+        await SeedPuzzleAsync(earlier);
+        DailyPuzzle first = await SeedPuzzleAsync(firstDate);
+        await using var app = CreateApp(
+            At(firstDate, 12, 0),
+            builder => builder.UseSetting("DailyPuzzle:FirstDate", $"{firstDate:yyyy-MM-dd}"));
+
+        using HttpResponseMessage response =
+            await app.Client.GetAsync($"/api/leaderboard?date={earlier:yyyy-MM-dd}");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        Assert.Contains("No daily puzzle exists for the requested date.", await response.Content.ReadAsStringAsync());
+        Assert.Equal(0, app.Sql.Count);
+        Assert.Equal(0, app.Connections.Attempts);
+        Assert.Equal(
+            (first.Id, LeaderboardLoadCommands),
+            await app.GetPuzzleIdAsync($"/api/leaderboard?date={firstDate:yyyy-MM-dd}"));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public async Task Leaderboard_FirstDailyDateNotSet_StillReadsPastDates(string? setting)
+    {
+        DateOnly date = NextDate();
+        DailyPuzzle puzzle = await SeedPuzzleAsync(date);
+        await using var app = CreateApp(
+            At(date.AddDays(1), 12, 0),
+            builder => builder.UseSetting("DailyPuzzle:FirstDate", setting));
+
+        Assert.Equal(
+            (puzzle.Id, LeaderboardLoadCommands),
+            await app.GetPuzzleIdAsync($"/api/leaderboard?date={date:yyyy-MM-dd}"));
+    }
+
+    [Theory]
+    [InlineData("2026-02-30")]
+    [InlineData("01/02/2026")]
+    public void FirstDailyDate_Invalid_StopsStartup(string setting)
+    {
+        using WebApplicationFactory<Program> factory = fixture.Factory.WithWebHostBuilder(
+            builder => builder.UseSetting("DailyPuzzle:FirstDate", setting));
+
+        var error = Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
+        Assert.Contains("DailyPuzzle:FirstDate", error.Message);
+    }
+
     [Theory]
     [InlineData("/api/leaderboard?limit=0")]
     [InlineData("/api/leaderboard?date=not-a-date")]
