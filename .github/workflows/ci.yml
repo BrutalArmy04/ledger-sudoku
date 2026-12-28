@@ -1,0 +1,42 @@
+name: CI
+
+# Tests and checks. Never uses Azure.
+on:
+  pull_request:
+  push:
+    branches: [azure]
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: sqllocaldb start MSSQLLocalDB
+      - run: dotnet test LedgerSudoku.slnx -c Release
+  terraform:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.3
+      - run: terraform fmt -check -recursive infra
+      - name: Validate both stacks
+        run: |
+          set -euo pipefail
+          for stack in platform apps; do
+            terraform -chdir=infra/$stack init -backend=false -input=false
+            terraform -chdir=infra/$stack validate
+          done
+  sqladmin-image:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build --platform linux/amd64 -t sqladmin infra/sql
+      - run: docker run --rm --entrypoint sqlcmd sqladmin --version

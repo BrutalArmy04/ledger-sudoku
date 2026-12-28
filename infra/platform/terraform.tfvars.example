@@ -1,0 +1,6 @@
+# Copy to terraform.tfvars, which Git ignores. Never commit real values: this repo is public.
+subscription_id    = "<subscription id>"
+tenant_id          = "<tenant id>"
+suffix             = "<5 lowercase letters or digits>"
+alert_email        = "<your e-mail>"
+state_container_id = "<printed by create-state.ps1>"

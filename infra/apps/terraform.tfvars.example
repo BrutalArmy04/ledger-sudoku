@@ -1,0 +1,16 @@
+# Copy to terraform.tfvars, which Git ignores. Never commit real values: this repo is public.
+subscription_id    = "<subscription id>"
+state_account_name = "stledgertf<suffix>"
+
+api_image        = "crledger<suffix>.azurecr.io/api@sha256:<digest>"
+migrations_image = "crledger<suffix>.azurecr.io/migrations@sha256:<digest>"
+sqladmin_image   = "crledger<suffix>.azurecr.io/sqladmin@sha256:<digest>"
+
+# first_daily_date = "<yyyy-MM-dd>"
+
+auth = {
+  authority = "https://login.microsoftonline.com/consumers/v2.0"
+  tenant_id = "9188040d-6c67-4c5b-b112-36a304b66dad" # Microsoft's public tenant for personal accounts, not yours
+  audience  = "11111111-1111-4111-8111-111111111111" # placeholder; the client id replaces it at the sign-in step
+  scope     = "games.access"
+}
