@@ -1,7 +1,9 @@
 using System.Text.Json;
 using LedgerSudoku.Core.Daily;
+using LedgerSudoku.Core.Data;
 using LedgerSudoku.Core.Engine;
 using LedgerSudoku.Core.Entities;
+using LedgerSudoku.Tests.Data;
 using LedgerSudoku.Tests.Fixtures;
 using LedgerSudoku.Tests.PuzzleBank;
 using Microsoft.EntityFrameworkCore;
@@ -190,6 +192,42 @@ public sealed class DailyPuzzleServiceTests(LocalDbFixture fixture)
         {
             Assert.Null(await db.DailyPuzzles.AsNoTracking().SingleOrDefaultAsync(p => p.PuzzleDate == date));
         }
+    }
+
+    [Fact]
+    public async Task EnsureForDateAsync_ReplyLostAfterInsert_ReturnsStoredRowAndUploadsArchive()
+    {
+        DateOnly date = NextDate();
+        var archive = new InMemoryDailyArchiveStore();
+        var lostReply = new LostReplyInterceptor("INSERT INTO [DailyPuzzles]");
+        var builder = new DbContextOptionsBuilder<AppDbContext>();
+        builder.UseLedgerSqlServer(fixture.ConnectionString);
+        builder.AddInterceptors(lostReply);
+
+        DailyPuzzle result;
+        await using (var db = new AppDbContext(builder.Options))
+        {
+            var service = new DailyPuzzleService(
+                db,
+                archive,
+                new DailyPuzzleOptions { Difficulty = "Hard", MaxGenerationAttempts = 20 },
+                new TestTimeProvider(BaseTime));
+
+            // The insert was committed, so the automatic retry sends the same id and hits the primary key.
+            result = await service.EnsureForDateAsync(date, new PuzzleGenerator(new Random(701)));
+        }
+
+        Assert.True(lostReply.ReplyWasLost);
+        await using (var db = fixture.CreateDbContext())
+        {
+            DailyPuzzle stored = await db.DailyPuzzles.AsNoTracking().SingleAsync(p => p.PuzzleDate == date);
+            Assert.Equal(stored.Id, result.Id);
+        }
+
+        DailyArchiveEntry? archived = archive.ReadEntry(DailyArchivePaths.GetBlobName(date));
+        Assert.NotNull(archived);
+        Assert.Equal(result.Id, archived.DailyPuzzleId);
+        Assert.Equal(1, archive.UploadCalls);
     }
 
     private static DateOnly NextDate() =>

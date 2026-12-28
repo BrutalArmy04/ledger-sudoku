@@ -82,9 +82,9 @@ public sealed class DailyPuzzleService
                 await _db.SaveChangesAsync(ct).ConfigureAwait(false);
                 puzzle = created;
             }
-            catch (DbUpdateException ex) when (SqlExceptionHelper.IsUniqueViolation<DailyPuzzle>(
-                ex,
-                DailyConstants.DailyPuzzlesDateUniqueIndexName))
+            catch (DbUpdateException ex) when (
+                SqlExceptionHelper.IsUniqueViolation<DailyPuzzle>(ex, DailyConstants.DailyPuzzlesDateUniqueIndexName)
+                || SqlExceptionHelper.IsUniqueViolation<DailyPuzzle>(ex, DailyConstants.DailyPuzzlesPrimaryKeyName))
             {
                 _db.ChangeTracker.Clear();
                 puzzle = await GetForDateAsync(date, ct).ConfigureAwait(false)
