@@ -15,6 +15,7 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.AddLedgerTelemetry();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddLedgerAuthentication(builder.Configuration, builder.Environment);
 bool corsEnabled = builder.Services.AddLedgerCors(builder.Configuration);
