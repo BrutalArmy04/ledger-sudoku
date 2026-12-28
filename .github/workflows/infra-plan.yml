@@ -1,0 +1,46 @@
+name: Terraform plan
+
+# Plans both stacks with a read-only identity. The repo is public, so only addresses and actions are printed.
+on:
+  push:
+    branches: [azure]
+    paths: ['infra/**', '.github/workflows/infra-plan.yml', '.github/azure-run.txt']
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/azure' && vars.PLAN_READY == 'true'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: [platform, apps]
+    env:
+      ARM_USE_OIDC: 'true'
+      ARM_CLIENT_ID: ${{ secrets.AZURE_PLAN_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - name: Write variables
+        run: printf '%s' "$TFVARS" > "infra/${{ matrix.stack }}/ci.auto.tfvars"
+        env:
+          TFVARS: ${{ matrix.stack == 'platform' && secrets.TFVARS_PLATFORM || secrets.TFVARS_APPS }}
+      - name: Plan and print only addresses and actions
+        working-directory: infra/${{ matrix.stack }}
+        env:
+          STATE_ACCOUNT: ${{ vars.STATE_ACCOUNT_NAME }}
+        run: |
+          set -euo pipefail
+          terraform init -input=false -backend-config="storage_account_name=$STATE_ACCOUNT" > /dev/null
+          terraform plan -input=false -lock=false -out=ci.tfplan > /dev/null
+          terraform show -json ci.tfplan | jq -r '
+            [.resource_changes[]? | select(.change.actions != ["no-op"])
+             | "- \(.change.actions | join("+")) `\(.address)`"]
+            | if length == 0 then "No changes" else .[] end' >> "$GITHUB_STEP_SUMMARY"

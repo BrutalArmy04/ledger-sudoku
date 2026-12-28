@@ -1,0 +1,105 @@
+name: Deploy backend
+
+# Tests, images, migrations, API, Functions, in this order. The variables IMAGES_READY and APPS_READY turn it on.
+on:
+  push:
+    branches: [azure]
+    paths: ['api/**', 'functions/**', 'shared/**', 'infra/sql/**', 'Directory.Packages.props', 'global.json', '.github/workflows/deploy.yml', '.github/azure-run.txt']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: azure-deploy
+  cancel-in-progress: false
+env:
+  RG: rg-ledger-prod
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+  images:
+    needs: test
+    if: github.ref == 'refs/heads/azure' && vars.IMAGES_READY == 'true' # false until the registry exists
+    runs-on: ubuntu-24.04
+    environment: azure-deploy
+    permissions: { contents: read, id-token: write }
+    outputs:
+      api: ${{ steps.push.outputs.api }}
+      migrations: ${{ steps.push.outputs.migrations }}
+    steps:
+      - uses: actions/checkout@v7
+      - &login
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_DEPLOY_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - id: push
+        env:
+          ACR: ${{ vars.ACR_NAME }}
+        run: |
+          set -euo pipefail
+          az acr login --name "$ACR"
+          R="$ACR.azurecr.io"
+          docker build --platform linux/amd64 -f api/Dockerfile --target api --build-arg GIT_COMMIT="$GITHUB_SHA" -t "$R/api:$GITHUB_SHA" .
+          docker build --platform linux/amd64 -f api/Dockerfile --target migrations -t "$R/migrations:$GITHUB_SHA" .
+          docker build --platform linux/amd64 -t "$R/sqladmin:$GITHUB_SHA" infra/sql
+          for name in api migrations sqladmin; do
+            docker push --quiet "$R/$name:$GITHUB_SHA"
+            digest=$(docker image inspect --format '{{index .RepoDigests 0}}' "$R/$name:$GITHUB_SHA")
+            echo "$name=${digest#*@}" >> "$GITHUB_OUTPUT"
+            echo "- $name: \`${digest#*@}\`" >> "$GITHUB_STEP_SUMMARY"
+          done
+  api:
+    needs: images
+    if: vars.APPS_READY == 'true' # false until the apps stack exists
+    runs-on: ubuntu-24.04
+    environment: azure-deploy
+    permissions: { contents: read, id-token: write }
+    steps:
+      - *login
+      - name: Migrate and stop on failure
+        env:
+          IMAGE: ${{ vars.ACR_NAME }}.azurecr.io/migrations@${{ needs.images.outputs.migrations }}
+        run: |
+          set -euo pipefail
+          az containerapp job update -g "$RG" -n caj-ledger-migrate --image "$IMAGE" -o none
+          run=$(az containerapp job start -g "$RG" -n caj-ledger-migrate --query name -o tsv)
+          for _ in $(seq 90); do
+            status=$(az containerapp job execution show -g "$RG" -n caj-ledger-migrate --job-execution-name "$run" --query properties.status -o tsv)
+            case "$status" in Succeeded) exit 0 ;; Failed|Stopped|Degraded) echo "Migration: $status"; exit 1 ;; esac
+            sleep 10
+          done
+          echo "Migration did not finish in 15 minutes"; exit 1
+      - name: Deploy the API
+        env:
+          IMAGE: ${{ vars.ACR_NAME }}.azurecr.io/api@${{ needs.images.outputs.api }}
+        run: az containerapp update -g "$RG" -n ca-ledger-api --image "$IMAGE" -o none
+      - name: Health and commit check
+        env:
+          URL: ${{ vars.API_URL }}/api/health
+        run: |
+          for _ in $(seq 30); do
+            body=$(curl -fsS --max-time 10 "$URL" || true)
+            if jq -e --arg c "$GITHUB_SHA" '.status == "healthy" and .commit == $c' <<< "$body" > /dev/null 2>&1; then
+              echo "Running $GITHUB_SHA"; exit 0
+            fi
+            sleep 10
+          done
+          echo "Expected commit $GITHUB_SHA, last answer: $body"; exit 1
+  functions:
+    needs: api
+    runs-on: ubuntu-24.04
+    environment: azure-deploy
+    permissions: { contents: read, id-token: write }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: dotnet publish functions -c Release -o out
+      - *login
+      - uses: Azure/functions-action@v1
+        with:
+          app-name: ${{ vars.FUNCTION_APP_NAME }}
+          package: out
+          remote-build: false # already built above
