@@ -1,5 +1,7 @@
+using LedgerSudoku.Api.Auth;
 using LedgerSudoku.Api.Caching;
 using LedgerSudoku.Core.Data;
+using LedgerSudoku.Core.Users;
 using Microsoft.EntityFrameworkCore;
 
 namespace LedgerSudoku.Api.Daily;
@@ -28,6 +30,7 @@ public sealed class DailyReadCache
 
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly TimeProvider _timeProvider;
+    private readonly PublicNamePolicy _names;
     private readonly SingleFlightCache<DateOnly, DailyMetadata?> _daily;
     private readonly SingleFlightCache<DateOnly, LeaderboardSnapshot?> _leaderboards;
 
@@ -38,11 +41,13 @@ public sealed class DailyReadCache
     public DailyReadCache(
         IServiceScopeFactory scopeFactory,
         TimeProvider timeProvider,
+        PublicNamePolicy names,
         IHostApplicationLifetime lifetime)
     {
         ArgumentNullException.ThrowIfNull(lifetime);
         _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
+        _names = names ?? throw new ArgumentNullException(nameof(names));
         _daily = new(timeProvider, MaxCachedDates, LoadTimeout, lifetime.ApplicationStopping);
         _leaderboards = new(timeProvider, MaxCachedDates, LoadTimeout, lifetime.ApplicationStopping);
     }
@@ -113,15 +118,21 @@ public sealed class DailyReadCache
             .AsNoTracking()
             .CountAsync(s => s.DailyPuzzleId == puzzle.Id, ct);
 
-        List<LeaderboardRow> rows = await db.DailyScores
+        var scores = await db.DailyScores
             .AsNoTracking()
             .Where(s => s.DailyPuzzleId == puzzle.Id)
             .OrderBy(s => s.ServerElapsedSeconds)
             .ThenBy(s => s.SubmittedAtUtc)
             .ThenBy(s => s.Id)
             .Take(LeaderboardEndpoints.MaxLimit)
-            .Select(s => new LeaderboardRow(s.User.DisplayName, s.ServerElapsedSeconds, s.SubmittedAtUtc))
+            .Select(s => new { s.UserOid, s.User.DisplayName, s.ServerElapsedSeconds, s.SubmittedAtUtc })
             .ToListAsync(ct);
+
+        // Checked again on read, so a name stored before the current rules cannot be published.
+        List<LeaderboardRow> rows = scores.ConvertAll(s => new LeaderboardRow(
+            PublicDisplayName.From(_names.UseStoredNames ? s.DisplayName : null, s.UserOid),
+            s.ServerElapsedSeconds,
+            s.SubmittedAtUtc));
 
         return new(
             new LeaderboardSnapshot(puzzle.Id, puzzle.PuzzleDate, puzzle.Difficulty, totalEntries, rows),

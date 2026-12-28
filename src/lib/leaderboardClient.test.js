@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { SERVER_WAKE_TIMEOUT_MS } from "./apiClient.js";
 import {
   fetchDailyMetadata,
   fetchLeaderboard,
@@ -33,7 +34,10 @@ describe("leaderboardClient: fetchDailyMetadata & parseDailyMetadata", () => {
         clueCount: 28,
       },
     });
-    expect(client.request).toHaveBeenCalledWith("GET", "/api/daily", { auth: false });
+    expect(client.request).toHaveBeenCalledWith("GET", "/api/daily", {
+      auth: false,
+      timeoutMs: SERVER_WAKE_TIMEOUT_MS,
+    });
   });
 
   it("returns unavailable without calling request when client is unavailable", async () => {
@@ -90,7 +94,10 @@ describe("leaderboardClient: fetchLeaderboard & parseLeaderboardResponse", () =>
     expect(res.leaderboard.totalEntries).toBe(2);
     expect(res.leaderboard.entries).toHaveLength(2);
     expect(res.leaderboard.entries[0]).toMatchObject({ rank: 1, displayName: "Alice", elapsedSeconds: 5 });
-    expect(client.request).toHaveBeenCalledWith("GET", "/api/leaderboard?limit=50", { auth: false });
+    expect(client.request).toHaveBeenCalledWith("GET", "/api/leaderboard?limit=50", {
+      auth: false,
+      timeoutMs: SERVER_WAKE_TIMEOUT_MS,
+    });
   });
 
   it("handles unavailable client, 404, network error, and invalid entry shapes", async () => {
@@ -120,5 +127,18 @@ describe("leaderboardClient: fetchLeaderboard & parseLeaderboardResponse", () =>
         entries: [{ rank: 0, displayName: "BadRank", elapsedSeconds: 1, submittedAtUtc: "2026-12-16T00:00:00Z" }],
       })
     ).toBeNull();
+  });
+});
+
+describe("leaderboardClient: slow server", () => {
+  it.each([fetchDailyMetadata, fetchLeaderboard])("reports a timeout and passes Cancel on", async (load) => {
+    const { signal } = new AbortController();
+    const client = {
+      isAvailable: () => true,
+      request: vi.fn().mockResolvedValue({ ok: false, status: 0, data: null, unavailable: true, timedOut: true }),
+    };
+
+    expect(await load(client, { signal })).toEqual({ ok: false, kind: "timeout" });
+    expect(client.request.mock.calls[0][2].signal).toBe(signal);
   });
 });

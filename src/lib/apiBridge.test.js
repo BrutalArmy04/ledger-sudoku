@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { SERVER_WAKE_TIMEOUT_MS } from "./apiClient.js";
 import apiBridge from "../../electron/apiBridge.cjs";
 
 const {
@@ -105,6 +106,10 @@ describe("electron apiBridge: request validation", () => {
 
     const high = validateBridgeRequest({ method: "GET", path: "/api/daily", timeoutMs: 999999 });
     expect(high.timeoutMs).toBe(MAX_TIMEOUT_MS);
+
+    // The renderer asks for this long when the server may be asleep.
+    const waking = validateBridgeRequest({ method: "GET", path: "/api/daily", timeoutMs: SERVER_WAKE_TIMEOUT_MS });
+    expect(waking.timeoutMs).toBe(SERVER_WAKE_TIMEOUT_MS);
   });
 
   it("rejects non-GET/POST methods", () => {

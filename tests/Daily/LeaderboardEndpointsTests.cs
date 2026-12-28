@@ -115,6 +115,39 @@ public sealed class LeaderboardEndpointsTests(LocalDbFixture fixture)
         Assert.Equal("Bob", limitedEntries[1].GetProperty("displayName").GetString());
     }
 
+    [Fact]
+    public async Task GetLeaderboard_NamesStoredBeforeTheRules_AreNotPublished()
+    {
+        DateOnly date = NextDate();
+        DateTime baseUtc = ToUtc(date, 10, 0, 0).UtcDateTime;
+        DailyPuzzle puzzle = await SeedPuzzleAsync(date, baseUtc);
+        string oidWithOidName = Guid.NewGuid().ToString();
+        string oidWithEmailName = Guid.NewGuid().ToString();
+
+        await using (var db = fixture.CreateDbContext())
+        {
+            db.Users.AddRange(
+                new User { Oid = oidWithOidName, DisplayName = oidWithOidName, CreatedAtUtc = baseUtc, LastSeenAtUtc = baseUtc },
+                new User { Oid = oidWithEmailName, DisplayName = "eve@example.com", CreatedAtUtc = baseUtc, LastSeenAtUtc = baseUtc });
+            db.DailyScores.AddRange(
+                MakeScore(Guid.NewGuid(), puzzle.Id, oidWithOidName, elapsed: 100, submittedUtc: baseUtc.AddSeconds(100)),
+                MakeScore(Guid.NewGuid(), puzzle.Id, oidWithEmailName, elapsed: 200, submittedUtc: baseUtc.AddSeconds(200)));
+            await db.SaveChangesAsync();
+        }
+
+        await using var factory = CreateFactory(new TestTimeProvider(ToUtc(date, 12, 0, 0)));
+        using var client = factory.CreateClient();
+        string rawJson = await client.GetStringAsync($"/api/leaderboard?date={date:yyyy-MM-dd}");
+
+        Assert.DoesNotContain(oidWithOidName, rawJson, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("eve", rawJson, StringComparison.OrdinalIgnoreCase);
+
+        using JsonDocument doc = JsonDocument.Parse(rawJson);
+        string[] names = doc.RootElement.GetProperty("entries").EnumerateArray()
+            .Select(e => e.GetProperty("displayName").GetString()!).ToArray();
+        Assert.Equal([PublicDisplayName.From(null, oidWithOidName), PublicDisplayName.From(null, oidWithEmailName)], names);
+    }
+
     [Theory]
     [InlineData("0")]
     [InlineData("101")]

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { fetchLeaderboard } from "../lib/leaderboardClient.js";
+import { WAKING_UP_MESSAGE, useSlowNotice } from "../lib/useSlowNotice.js";
 
 function formatTime(totalSeconds) {
   const safe = Math.max(0, Math.trunc(totalSeconds || 0));
@@ -17,6 +18,7 @@ export default function LeaderboardScreen({
 }) {
   const [state, setState] = useState({ status: "loading", leaderboard: null });
   const [reloadNonce, setReloadNonce] = useState(0);
+  const { isSlow } = useSlowNotice(state.status === "loading");
   const fs = (px) => Math.round(px * fontScale);
 
   const retry = useCallback(() => {
@@ -25,11 +27,11 @@ export default function LeaderboardScreen({
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
 
     async function load() {
-      const res = await fetchLeaderboard(apiClient);
-      if (cancelled) return;
+      const res = await fetchLeaderboard(apiClient, { signal: controller.signal });
+      if (controller.signal.aborted) return;
       if (res.ok) {
         setState({ status: "ready", leaderboard: res.leaderboard });
       } else {
@@ -38,9 +40,7 @@ export default function LeaderboardScreen({
     }
 
     load();
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, [apiClient, reloadNonce]);
 
   return (
@@ -75,7 +75,9 @@ export default function LeaderboardScreen({
         <h2 style={{ fontSize: fs(26), fontWeight: 700, margin: "0 0 6px" }}>Daily Leaderboard</h2>
 
         {state.status === "loading" && (
-          <div style={{ marginTop: 18, color: T.textMuted, fontSize: fs(14) }}>Loading leaderboard…</div>
+          <div style={{ marginTop: 18, color: T.textMuted, fontSize: fs(14) }}>
+            {isSlow ? WAKING_UP_MESSAGE : "Loading leaderboard…"}
+          </div>
         )}
 
         {state.status === "not_found" && (
@@ -84,10 +86,12 @@ export default function LeaderboardScreen({
           </div>
         )}
 
-        {(state.status === "unavailable" || state.status === "error") && (
+        {["unavailable", "error", "timeout"].includes(state.status) && (
           <div style={{ marginTop: 18 }}>
             <div style={{ color: T.textMuted, fontSize: fs(14), marginBottom: 12 }}>
-              Leaderboard is unavailable right now.
+              {state.status === "timeout"
+                ? "The server did not respond."
+                : "Leaderboard is unavailable right now."}
             </div>
             <button
               onClick={retry}

@@ -50,3 +50,15 @@ export function authHeaderFor(persona) {
   if (!oid || !displayName) return null;
   return `Bearer dev:${oid}:${displayName}`;
 }
+
+// `getStorage` is read on every call, so a persona switch in another tab is seen at once.
+export function createDevAuth(getStorage) {
+  return {
+    getCurrentOid: () => getPersona(getStorage())?.oid ?? null,
+    getAuthorization: async () => {
+      const persona = getPersona(getStorage());
+      const header = authHeaderFor(persona);
+      return header ? { oid: persona.oid, header } : null;
+    },
+  };
+}

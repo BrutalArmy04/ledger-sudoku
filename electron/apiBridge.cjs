@@ -4,7 +4,7 @@ const API_ENABLED_ARG = '--ledger-api-enabled';
 const ALLOWED_METHODS = new Set(['GET', 'POST']);
 const MAX_BODY_BYTES = 64 * 1024;
 const MIN_TIMEOUT_MS = 1000;
-const MAX_TIMEOUT_MS = 10000;
+const MAX_TIMEOUT_MS = 120000;
 const DEFAULT_TIMEOUT_MS = 5000;
 
 function validateBaseUrl(raw) {

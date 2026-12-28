@@ -299,7 +299,6 @@ public static class DailyEndpoints
             SchemaVersion = GameResultMessage.CurrentSchemaVersion,
             GameId = request.GameId,
             UserOid = currentUser.Oid,
-            DisplayName = currentUser.DisplayName,
             DailyPuzzleId = puzzle.Id,
             PuzzleDate = puzzle.PuzzleDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             SubmittedGrid = request.SubmittedGrid,
@@ -367,6 +366,31 @@ public static class DailyEndpoints
 
         if (attempt is not null)
         {
+            var existingScore = await db.DailyScores
+                .AsNoTracking()
+                .Where(s => s.DailyPuzzleId == attempt.DailyPuzzleId && s.UserOid == currentUser.Oid)
+                .Select(s => new
+                {
+                    s.GameId,
+                    s.ServerElapsedSeconds,
+                    s.VerifiedAtUtc,
+                    s.DailyPuzzle.PuzzleDate
+                })
+                .SingleOrDefaultAsync(ct);
+
+            // Another game of this player was scored first, so this one will never get a score of its own.
+            if (existingScore is not null)
+            {
+                readCache.RefreshLeaderboardOnce(existingScore.GameId, existingScore.PuzzleDate);
+
+                return Results.Ok(new DailyStatusResponse(
+                    GameId: gameId,
+                    DailyPuzzleId: attempt.DailyPuzzleId,
+                    Status: "verified",
+                    ServerElapsedSeconds: existingScore.ServerElapsedSeconds,
+                    VerifiedAtUtc: existingScore.VerifiedAtUtc));
+            }
+
             string status = attempt.RejectedAtUtc is not null ? "rejected" : "pending";
             return Results.Ok(new DailyStatusResponse(
                 GameId: gameId,

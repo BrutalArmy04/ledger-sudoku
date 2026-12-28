@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using LedgerSudoku.Api.Auth;
+using LedgerSudoku.Core.Users;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -209,6 +210,27 @@ public sealed class DevStubAuthTests
         Assert.True(currentUser.IsAuthenticated);
         Assert.Equal("22222222-2222-2222-2222-222222222222", currentUser.Oid);
         Assert.Equal("Carol", currentUser.DisplayName);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("carol@example.com")]
+    public void HttpContextCurrentUser_WithoutPublishableName_NeverReturnsOidOrEmail(string? name)
+    {
+        const string oid = "22222222-2222-2222-2222-222222222222";
+        var identity = new ClaimsIdentity([new Claim(LedgerClaimTypes.Oid, oid)], authenticationType: "Bearer");
+        if (name is not null)
+        {
+            identity.AddClaim(new Claim(LedgerClaimTypes.Name, name));
+        }
+
+        var currentUser = new HttpContextCurrentUser(new HttpContextAccessor
+        {
+            HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(identity) }
+        });
+
+        Assert.Equal(PublicDisplayName.From(null, oid), currentUser.DisplayName);
     }
 
     private static async Task<WebApplication> CreateProtectedTestAppAsync()

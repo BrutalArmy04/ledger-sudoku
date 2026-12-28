@@ -6,6 +6,7 @@ using LedgerSudoku.Api.Games;
 using LedgerSudoku.Api.Hosting;
 using LedgerSudoku.Api.Messaging;
 using LedgerSudoku.Api.Puzzles;
+using LedgerSudoku.Api.Users;
 using LedgerSudoku.Core.Contracts;
 using LedgerSudoku.Core.Daily;
 using LedgerSudoku.Core.Data;
@@ -29,6 +30,7 @@ builder.Services.AddSingleton(BlobServiceClientFactory.Create(builder.Configurat
 builder.Services.AddSingleton<IPuzzleBankStore, BlobPuzzleBankStore>();
 builder.Services.AddSingleton<PuzzleBankReader>();
 builder.Services.AddSingleton<DailyReadCache>();
+builder.Services.AddSingleton(FirstDailyDate.Read(builder.Configuration));
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 if (string.IsNullOrWhiteSpace(connectionString))
@@ -100,6 +102,7 @@ app.MapGamesEndpoints();
 app.MapPuzzlesEndpoints();
 app.MapDailyEndpoints();
 app.MapLeaderboardEndpoints();
+app.MapMeEndpoints();
 
 app.Run();
 

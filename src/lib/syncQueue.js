@@ -1,3 +1,5 @@
+import { SERVER_WAKE_TIMEOUT_MS } from "./apiClient.js";
+
 export const STORAGE_KEY_ACTIVE_GAME = "sudoku_active_game_v1";
 export const STORAGE_KEY_SYNC_QUEUE = "sudoku_sync_queue_v1";
 export const MAX_QUEUE_SIZE = 200;
@@ -99,6 +101,22 @@ function isValidQueueRecord(obj) {
   );
 }
 
+// Decides once, at the first move, who a game belongs to. A game that was started
+// signed out belongs to nobody, even if someone signs in before it ends.
+export function createGameOwner() {
+  let owner;
+  return {
+    reset: () => {
+      owner = undefined;
+    },
+    claim: (currentOid) => {
+      if (owner === undefined) owner = currentOid || null;
+      return owner;
+    },
+    get: () => owner ?? null,
+  };
+}
+
 export function readActiveGame(storage) {
   const raw = safeReadJson(storage, STORAGE_KEY_ACTIVE_GAME);
   return isValidActiveGame(raw) ? raw : null;
@@ -166,7 +184,9 @@ export function enqueueRecord(storage, record, { maxSize = MAX_QUEUE_SIZE } = {}
 
   const next = [...current, record];
   const cap = isNonNegInt(maxSize) && maxSize > 0 ? maxSize : MAX_QUEUE_SIZE;
-  const trimmed = next.length > cap ? next.slice(next.length - cap) : next;
+  // The limit is per account, so one player's games cannot push out another's unsent ones.
+  let excess = next.filter((r) => r.ownerOid === record.ownerOid).length - cap;
+  const trimmed = next.filter((r) => r.ownerOid !== record.ownerOid || excess-- <= 0);
   safeWriteJson(storage, STORAGE_KEY_SYNC_QUEUE, trimmed);
   return trimmed;
 }
@@ -225,7 +245,7 @@ export function createSyncFlusher({
   let inFlight = null;
   let rerunRequested = false;
 
-  async function runOnce() {
+  async function runOnce(knownIds) {
     if (!client || typeof client.isAvailable !== "function" || !client.isAvailable()) {
       return { sent: 0, dropped: 0, remaining: readQueue(storage).length };
     }
@@ -235,11 +255,20 @@ export function createSyncFlusher({
       return { sent: 0, dropped: 0, remaining: readQueue(storage).length };
     }
 
-    const mine = readQueue(storage).filter((r) => r.ownerOid === startOid);
+    // A request can wait minutes for a paused server, so the queue is read again before each one.
+    // A game that finished meanwhile goes next, even if an older one just failed.
+    const attempted = new Set();
+    let stopped = false;
+    const nextRecord = () => {
+      const waiting = readQueue(storage).filter((r) => r.ownerOid === startOid && !attempted.has(r.id));
+      return waiting.find((r) => !knownIds.has(r.id)) ?? (stopped ? undefined : waiting[0]);
+    };
     let sent = 0;
     let dropped = 0;
 
-    for (const record of mine) {
+    for (let record = nextRecord(); record; record = nextRecord()) {
+      attempted.add(record.id);
+      knownIds.add(record.id);
       const payload = {
         id: record.id,
         difficulty: record.difficulty,
@@ -251,20 +280,25 @@ export function createSyncFlusher({
         hintsUsed: record.hintsUsed,
       };
 
-      // Check ownership synchronously right before client.request (with no await
-      // in between) because apiClient reads the Authorization header from shared
-      // localStorage synchronously before its first await; if another tab switched
-      // personas, we must abort here rather than POSTing under the wrong user.
+      // Stop early if another tab switched accounts. This check alone is not enough,
+      // because getting a token can take a while: expectedOid below makes apiClient
+      // check the account again right before it sends.
       const currentOid = typeof getCurrentOid === "function" ? getCurrentOid() : null;
       if (!currentOid || currentOid !== startOid || currentOid !== record.ownerOid) {
         break;
       }
 
-      const res = await client.request("POST", "/api/games", { body: payload, auth: true });
+      const res = await client.request("POST", "/api/games", {
+        body: payload,
+        auth: true,
+        expectedOid: record.ownerOid,
+        timeoutMs: SERVER_WAKE_TIMEOUT_MS,
+      });
 
       if (res && (res.status === 201 || res.status === 200)) {
         removeRecordById(storage, record.id);
         sent += 1;
+        stopped = false;
         continue;
       }
 
@@ -279,7 +313,7 @@ export function createSyncFlusher({
 
       // 401, network error / timeout (status 0 / unavailable), 5xx, or other transient error:
       // stop flushing and keep remaining records for the next retry trigger.
-      break;
+      stopped = true;
     }
 
     return { sent, dropped, remaining: readQueue(storage).length };
@@ -295,10 +329,11 @@ export function createSyncFlusher({
       let totalSent = 0;
       let totalDropped = 0;
       let remaining = 0;
+      const knownIds = new Set(readQueue(storage).map((r) => r.id));
       try {
         do {
           rerunRequested = false;
-          const res = await runOnce();
+          const res = await runOnce(knownIds);
           totalSent += res.sent;
           totalDropped += res.dropped;
           remaining = res.remaining;

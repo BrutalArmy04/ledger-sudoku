@@ -25,6 +25,7 @@ public static class AuthExtensions
                     $"Auth:Mode '{DevStubMode}' is only permitted in the Development environment (current: '{environment.EnvironmentName}').");
             }
 
+            services.AddSingleton(new PublicNamePolicy(UseStoredNames: true));
             services
                 .AddAuthentication(options =>
                 {
@@ -37,8 +38,9 @@ public static class AuthExtensions
         }
         else if (string.Equals(mode, EntraMode, StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException(
-                "Entra authentication is not configured yet. Configure Entra External ID before running with Auth:Mode 'Entra'.");
+            EntraAuthSettings settings = EntraAuthSettings.Read(configuration);
+            services.AddSingleton(new PublicNamePolicy(settings.UseTokenName));
+            services.AddEntraAuthentication(settings);
         }
         else
         {

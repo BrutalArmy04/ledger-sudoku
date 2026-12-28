@@ -409,7 +409,6 @@ public sealed class DailyEndpointsTests(LocalDbFixture fixture)
         Assert.Equal(GameResultMessage.CurrentSchemaVersion, captured.SchemaVersion);
         Assert.Equal(newGameId, captured.GameId);
         Assert.Equal(oid, captured.UserOid);
-        Assert.Equal(displayName, captured.DisplayName);
         Assert.Equal(puzzle.Id, captured.DailyPuzzleId);
         Assert.Equal(date.ToString("yyyy-MM-dd"), captured.PuzzleDate);
         Assert.Equal(ValidSolution, captured.SubmittedGrid);
@@ -417,6 +416,67 @@ public sealed class DailyEndpointsTests(LocalDbFixture fixture)
         Assert.Equal(submitNowUtc, captured.SubmittedAtUtc);
         Assert.Equal(42, captured.ServerElapsedSeconds);
         Assert.Equal(clientSeconds, captured.ClientSeconds);
+    }
+
+    [Fact]
+    public async Task DailyStatus_SecondGameIdAfterFirstWasScored_ReturnsVerifiedWithTheExistingScore()
+    {
+        DateOnly date = NextDate();
+        var clock = new TestTimeProvider(ToUtc(date, 10, 0, 0));
+        DailyPuzzle puzzle = await SeedPuzzleAsync(date, clock.GetUtcNow().UtcDateTime);
+        var publisher = new CapturingResultPublisher();
+        await using var factory = CreateFactory(clock).WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IResultPublisher>();
+                services.AddSingleton<IResultPublisher>(publisher);
+            }));
+        using var client = CreateAuthedClient(factory, $"second-id-{Guid.NewGuid():N}", "Erin");
+        string token = await StartAndGetTokenAsync(client);
+
+        // Both results are queued before either is processed, so the attempt points to the second game.
+        Guid firstGameId = Guid.NewGuid();
+        Guid secondGameId = Guid.NewGuid();
+        foreach (Guid gameId in new[] { firstGameId, secondGameId })
+        {
+            clock.Advance(TimeSpan.FromSeconds(30));
+            using var submitted = await client.PostAsJsonAsync("/api/daily/submit", new
+            {
+                gameId,
+                dailyPuzzleId = puzzle.Id,
+                token,
+                submittedGrid = ValidSolution,
+                clientSeconds = 30
+            });
+            Assert.Equal(HttpStatusCode.Accepted, submitted.StatusCode);
+        }
+
+        Assert.Equal(0, await GetTotalEntriesAsync(client));
+        var outcomes = new List<ProcessOutcome>();
+        foreach (GameResultMessage message in publisher.Messages)
+        {
+            await using var db = fixture.CreateDbContext();
+            string body = JsonSerializer.Serialize(message, GameResultMessage.JsonOptions);
+            outcomes.Add((await new GameResultProcessor(db, clock).ProcessAsync(body)).Outcome);
+        }
+
+        Assert.Equal([ProcessOutcome.Accepted, ProcessOutcome.Duplicate], outcomes);
+
+        using var response = await client.GetAsync($"/api/daily/status/{secondGameId}");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using JsonDocument status = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("verified", status.RootElement.GetProperty("status").GetString());
+        Assert.Equal(secondGameId, status.RootElement.GetProperty("gameId").GetGuid());
+        Assert.Equal(puzzle.Id, status.RootElement.GetProperty("dailyPuzzleId").GetGuid());
+        Assert.Equal(30, status.RootElement.GetProperty("serverElapsedSeconds").GetInt32());
+        Assert.Equal(clock.GetUtcNow().UtcDateTime, status.RootElement.GetProperty("verifiedAtUtc").GetDateTime());
+        Assert.Equal(1, await GetTotalEntriesAsync(client));
+    }
+
+    private static async Task<int> GetTotalEntriesAsync(HttpClient client)
+    {
+        using JsonDocument leaderboard = JsonDocument.Parse(await client.GetStringAsync("/api/leaderboard"));
+        return leaderboard.RootElement.GetProperty("totalEntries").GetInt32();
     }
 
     private sealed class CapturingResultPublisher : IResultPublisher

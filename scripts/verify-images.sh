@@ -169,6 +169,11 @@ start_api() {
     -e Health__ExposeReadiness=true \
     -e "$CONNECTION_VARIABLE" \
     "$2" > /dev/null || return 1
+  wait_for_api "$1"
+}
+
+# wait_for_api <container>
+wait_for_api() {
   BASE_URL="http://$(docker port "$1" 8080/tcp | head -n 1)"
   for _ in $(seq 60); do
     curl -fsS --max-time 2 -o /dev/null "$BASE_URL/api/health" 2> /dev/null && return 0
@@ -309,6 +314,46 @@ expect_failure_code "API stops in Production" $?
 cat "$WORK/production.log"
 expect_text "The reason is the missing Entra setup" "Entra authentication is not configured yet" "$WORK/production.log"
 expect_equal "There is no other unhandled error" 1 "$(grep -c 'Unhandled exception' "$WORK/production.log")"
+
+# Settings for a tenant that does not exist. The API contacts it only for a request with a token.
+ENTRA_SETTINGS=(
+  -e Auth__Entra__TenantId=11111111-1111-4111-8111-111111111111
+  -e Auth__Entra__Audience=22222222-2222-4222-8222-222222222222
+  -e Auth__Entra__RequiredScope=games.access
+  -e Auth__Entra__Authority=https://login.example.invalid/11111111-1111-4111-8111-111111111111/v2.0
+)
+
+# run_production_api <container> <extra docker run arguments>
+run_production_api() {
+  local name="$1"
+  shift
+  CONTAINERS+=("$name")
+  Hmac__SigningKey="$(openssl rand -base64 32)" timeout 60 docker run --name "$name" --network "$ID" \
+    -e ASPNETCORE_ENVIRONMENT=Production \
+    -e "$CONNECTION_VARIABLE" \
+    -e Hmac__SigningKey \
+    -e BlobStorage__ServiceUri=https://example.invalid \
+    -e Messaging__Provider=ServiceBus \
+    -e ServiceBus__FullyQualifiedNamespace=example.invalid \
+    "$@" "$API_IMAGE"
+}
+
+echo "== API in Production with one Entra setting missing"
+run_production_api "$ID-api-partial-entra" "${ENTRA_SETTINGS[@]:0:6}" > "$WORK/partial-entra.log" 2>&1
+expect_failure_code "API stops when one Entra setting is missing" $?
+cat "$WORK/partial-entra.log"
+expect_text "The error names the missing setting" "'Auth:Entra:Authority' is missing" "$WORK/partial-entra.log"
+
+echo "== API in Production with complete Entra settings"
+if run_production_api "$ID-api-entra" --detach --publish 127.0.0.1::8080 "${ENTRA_SETTINGS[@]}" > /dev/null \
+  && wait_for_api "$ID-api-entra"; then
+  pass "API starts in Production with complete Entra settings"
+else
+  fail "API starts in Production with complete Entra settings"
+fi
+expect_equal "Production GET /api/health returns 200" 200 "$(request "$WORK/health.json" "$BASE_URL/api/health")"
+expect_equal "It reports the Production environment" Production "$(jq -r .environment "$WORK/health.json")"
+expect_equal "Production GET /api/games without a token returns 401" 401 "$(request "$WORK/games.json" "$BASE_URL/api/games")"
 
 echo "$PASSED passed, $FAILED failed"
 exit 0

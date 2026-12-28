@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useRef, useMemo, useSyncExternalStore } from "react";
 import { cloneGrid, peers, boardIsComplete } from "./lib/sudoku.js";
 import { difficultyFallbackNotice, generateExact } from "./lib/generateExact.js";
 import { digitPadState } from "./lib/pad.js";
-import { getDefaultApiClient } from "./lib/apiClient.js";
+import { SERVER_WAKE_TIMEOUT_MS, getDefaultApiClient, getDefaultAuth } from "./lib/apiClient.js";
 import { fetchBankPuzzle } from "./lib/puzzleSource.js";
 import {
   STORAGE_KEY_DEV_PERSONA,
@@ -17,11 +17,14 @@ import {
   completeActiveGame,
   abandonLeftoverActiveGame,
   createSyncFlusher,
+  createGameOwner,
 } from "./lib/syncQueue.js";
 import DevPersonaPill from "./daily/DevPersonaPill.jsx";
+import AccountPill from "./daily/AccountPill.jsx";
 import DailyResultOverlay from "./daily/DailyResultOverlay.jsx";
 import DailyCompletedScreen from "./daily/DailyCompletedScreen.jsx";
 import DailyCard from "./daily/DailyCard.jsx";
+import DailyWaitNotice from "./daily/DailyWaitNotice.jsx";
 import LeaderboardScreen from "./daily/LeaderboardScreen.jsx";
 import {
   computeServerElapsedSeconds,
@@ -123,6 +126,10 @@ function readSettings() {
   return normalizeSettings(loadSettings(), { themes: THEME, accents: ACCENT_PRESETS, fontScales: FONT_SCALES });
 }
 
+// For builds without web sign-in.
+const noSubscription = () => () => {};
+const noAccount = () => null;
+
 /* ============================================================
    MAIN APP
    ============================================================ */
@@ -186,20 +193,31 @@ function SudokuApp() {
 
   const timerRef = useRef(null);
   const startRequestIdRef = useRef(0);
-  const apiClient = useMemo(() => getDefaultApiClient(), []);
-  const devAuthEnabled = useMemo(() => isDevAuthEnabled(), []);
+  const auth = useMemo(() => getDefaultAuth(), []);
+  const apiClient = useMemo(() => getDefaultApiClient(auth), [auth]);
+  const webAuth = auth?.signIn ? auth : null;
+  const devAuthEnabled = useMemo(() => auth !== null && isDevAuthEnabled(), [auth]);
+  const account = useSyncExternalStore(webAuth?.subscribe ?? noSubscription, webAuth?.getState ?? noAccount);
   const [persona, setPersonaState] = useState(() =>
     devAuthEnabled && apiClient.isAvailable() ? getPersona(browserStorage()) : null
   );
+  const [publicName, setPublicName] = useState(null); // { oid, displayName }
+  const accountOid = account?.oid ?? null;
+  const accountName = publicName?.oid === accountOid ? publicName?.displayName ?? null : null;
+  const player = accountOid ? { oid: accountOid, displayName: accountName } : persona;
   const [dailySession, setDailySession] = useState(null);
   const [dailyOutcome, setDailyOutcome] = useState(null);
-  const [dailyError, setDailyError] = useState(null);
+  const [dailyError, setDailyError] = useState(null); // { message, retryable }
+  const [startingDaily, setStartingDaily] = useState(false);
   const isDaily = dailySession !== null;
   const hintsUsedRef = useRef(0);
   const mistakesRef = useRef(0);
   const secondsRef = useRef(0);
   const bankPuzzleIdRef = useRef(null);
   const dailyGameIdRef = useRef(null);
+  const dailyStartAbortRef = useRef(null);
+  const dailySubmitAbortRef = useRef(null);
+  const gameOwner = useMemo(() => createGameOwner(), []);
 
   useEffect(() => {
     secondsRef.current = seconds;
@@ -210,9 +228,9 @@ function SudokuApp() {
       createSyncFlusher({
         storage: browserStorage(),
         client: apiClient,
-        getCurrentOid: () => (devAuthEnabled ? getPersona(browserStorage())?.oid ?? null : null),
+        getCurrentOid: () => auth?.getCurrentOid() ?? null,
       }),
-    [apiClient, devAuthEnabled]
+    [apiClient, auth]
   );
 
   useEffect(() => {
@@ -233,7 +251,7 @@ function SudokuApp() {
       syncFlusher.flush();
     };
     const onVisibility = () => {
-      if (document.visibilityState === "hidden") {
+      if (document.visibilityState === "hidden" && gameOwner.get()) {
         updateActiveGame(browserStorage(), {
           seconds: secondsRef.current,
           mistakes: mistakesRef.current,
@@ -247,7 +265,7 @@ function SudokuApp() {
       window.removeEventListener("online", onOnline);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [apiClient, syncFlusher]);
+  }, [apiClient, syncFlusher, gameOwner]);
 
   const handleSelectPersona = useCallback(
     (oid) => {
@@ -260,34 +278,70 @@ function SudokuApp() {
     [apiClient, syncFlusher]
   );
 
+  useEffect(() => {
+    webAuth?.start();
+  }, [webAuth]);
+
+  // Someone just signed in: send the games that waited for them.
+  const accountStatus = account?.status ?? null;
+  const lastAccountStatusRef = useRef(accountStatus);
+  useEffect(() => {
+    const before = lastAccountStatusRef.current;
+    lastAccountStatusRef.current = accountStatus;
+    if (accountStatus === "signedIn" && before !== "signedIn") syncFlusher.flush();
+  }, [accountStatus, syncFlusher]);
+
+  // The name other players see. It is asked for again on another screen if it did not arrive.
+  useEffect(() => {
+    if (accountStatus !== "signedIn" || accountName || (screen !== "menu" && screen !== "leaderboard")) return;
+    const controller = new AbortController();
+    apiClient
+      .request("GET", "/api/me", {
+        auth: true,
+        expectedOid: accountOid,
+        timeoutMs: SERVER_WAKE_TIMEOUT_MS,
+        signal: controller.signal,
+      })
+      .then((res) => {
+        const displayName = res.ok ? res.data?.displayName : null;
+        if (!controller.signal.aborted && typeof displayName === "string") {
+          setPublicName({ oid: accountOid, displayName });
+        }
+      });
+    return () => controller.abort();
+  }, [accountOid, accountName, accountStatus, apiClient, screen]);
+
   const syncActiveProgress = useCallback(
     (diffKey) => {
-      if (!devAuthEnabled || !apiClient.isAvailable()) return;
+      if (!auth || !apiClient.isAvailable()) return;
+      // Whose game this is can only be decided once a sign-in that is being completed has ended.
+      if (webAuth?.getState().status === "finishing") return;
+      const ownerOid = gameOwner.claim(auth.getCurrentOid());
+      if (!ownerOid) return;
       const storage = browserStorage();
-      const activePersona = getPersona(storage);
-      if (!activePersona) return;
-      startActiveGame(storage, { ownerOid: activePersona.oid, difficulty: diffKey });
+      startActiveGame(storage, { ownerOid, difficulty: diffKey });
       updateActiveGame(storage, {
         seconds: secondsRef.current,
         mistakes: mistakesRef.current,
         hintsUsed: hintsUsedRef.current,
       });
     },
-    [apiClient, devAuthEnabled]
+    [apiClient, auth, gameOwner, webAuth]
   );
 
   const syncCompleteGame = useCallback(
     (result) => {
-      if (!apiClient.isAvailable()) return;
+      if (!apiClient.isAvailable() || !gameOwner.get()) return;
       const rec = completeActiveGame(browserStorage(), {
         result,
         seconds: secondsRef.current,
         mistakes: mistakesRef.current,
         hintsUsed: hintsUsedRef.current,
       });
+      gameOwner.reset();
       if (rec) syncFlusher.flush();
     },
-    [apiClient, syncFlusher]
+    [apiClient, syncFlusher, gameOwner]
   );
 
   useEffect(() => {
@@ -311,6 +365,7 @@ function SudokuApp() {
     mistakesRef.current = 0;
     secondsRef.current = 0;
     bankPuzzleIdRef.current = bankId;
+    gameOwner.reset();
     setPuzzle(p);
     setSolution(solved);
     setGrid(cloneGrid(p));
@@ -328,7 +383,7 @@ function SudokuApp() {
     setDifficulty(diff);
     setScreen("game");
     setLoading(false);
-  }, []);
+  }, [gameOwner]);
 
   const startGame = useCallback(async (diff) => {
     if (!dailySession) {
@@ -367,11 +422,19 @@ function SudokuApp() {
     dailyGameIdRef.current = null;
     const requestId = ++startRequestIdRef.current;
     setLoading(true);
-    const res = await startDailyPuzzle(apiClient);
+    setStartingDaily(true);
+    const controller = new AbortController();
+    dailyStartAbortRef.current = controller;
+    const res = await startDailyPuzzle(apiClient, {
+      expectedOid: auth?.getCurrentOid(),
+      signal: controller.signal,
+      ensureSession: webAuth?.ensureSession,
+    });
     if (startRequestIdRef.current !== requestId) return;
+    setStartingDaily(false);
     if (!res.ok) {
       setLoading(false);
-      setDailyError(res.message);
+      setDailyError({ message: res.message, retryable: res.retryable === true });
       return res;
     }
     setDailySession(res.session);
@@ -385,23 +448,53 @@ function SudokuApp() {
     secondsRef.current = initialElapsed;
     setSeconds(initialElapsed);
     return res;
-  }, [apiClient, applyStartedPuzzle, dailySession, syncCompleteGame, updateStats]);
+  }, [apiClient, applyStartedPuzzle, auth, dailySession, syncCompleteGame, updateStats, webAuth]);
+
+  const closeDaily = useCallback(() => {
+    startRequestIdRef.current += 1;
+    dailyGameIdRef.current = null;
+    setLoading(false);
+    setDailySession(null);
+    setDailyOutcome(null);
+    setScreen("menu");
+  }, []);
+
+  // A Daily belongs to the account that opened it, so it closes when the account changes.
+  const currentOid = player?.oid ?? null;
+  useEffect(() => {
+    if (!dailySession || dailySession.ownerOid === currentOid) return;
+    closeDaily();
+    setDailyError({ message: "The account changed, so the open Daily puzzle was closed.", retryable: false });
+  }, [dailySession, currentOid, closeDaily]);
 
   const submitDailyGrid = useCallback(
-    async (solvedGrid) => {
+    async (solvedGrid, { isRetry = false } = {}) => {
       if (!dailySession) return null;
       const requestId = startRequestIdRef.current;
       if (!dailyGameIdRef.current) {
         dailyGameIdRef.current = generateGameId();
       }
       setDailyOutcome({ status: "submitting" });
-      const outcome = await submitAndPollDaily(apiClient, {
-        dailyPuzzleId: dailySession.dailyPuzzleId,
-        token: dailySession.token,
-        grid: solvedGrid,
-        clientSeconds: secondsRef.current,
-        gameId: dailyGameIdRef.current,
-      });
+      const controller = new AbortController();
+      dailySubmitAbortRef.current = controller;
+      const outcome = await submitAndPollDaily(
+        apiClient,
+        {
+          dailyPuzzleId: dailySession.dailyPuzzleId,
+          token: dailySession.token,
+          grid: solvedGrid,
+          clientSeconds: secondsRef.current,
+          gameId: dailyGameIdRef.current,
+          expectedOid: dailySession.ownerOid,
+        },
+        {
+          checkFirst: isRetry,
+          signal: controller.signal,
+          onPhase: (phase) => {
+            if (startRequestIdRef.current === requestId) setDailyOutcome({ status: "submitting", phase });
+          },
+        }
+      );
       if (startRequestIdRef.current !== requestId) return null;
       setDailyOutcome(outcome);
       return outcome;
@@ -685,6 +778,8 @@ function SudokuApp() {
 
   const openLeaderboard = useCallback(() => {
     startRequestIdRef.current += 1;
+    dailyStartAbortRef.current?.abort();
+    setStartingDaily(false);
     dailyGameIdRef.current = null;
     setLoading(false);
     setDailySession(null);
@@ -708,10 +803,14 @@ function SudokuApp() {
           setScreen("settings");
         }}
         showPersonaPill={devAuthEnabled && apiClient.isAvailable()}
-        persona={persona}
+        persona={player}
         onSelectPersona={handleSelectPersona}
+        webAuth={webAuth}
+        account={account}
         apiClient={apiClient}
         onStartDaily={startDaily}
+        startingDaily={startingDaily}
+        onCancelDaily={() => dailyStartAbortRef.current?.abort()}
         onLeaderboard={openLeaderboard}
         dailyError={dailyError}
       />
@@ -724,7 +823,7 @@ function SudokuApp() {
         T={T}
         fontScale={fontScale}
         apiClient={apiClient}
-        currentDisplayName={persona?.displayName ?? null}
+        currentDisplayName={player?.displayName ?? null}
         onBack={() => setScreen("menu")}
       />
     );
@@ -804,7 +903,9 @@ function SudokuApp() {
       difficulty={actualDifficulty || difficulty}
       isDaily={isDaily}
       dailyOutcome={dailyOutcome}
-      onRetryDailySubmit={() => submitDailyGrid(grid)}
+      sessionEnded={accountStatus === "expired"}
+      onRetryDailySubmit={() => submitDailyGrid(grid, { isRetry: true })}
+      onCancelDailySubmit={() => dailySubmitAbortRef.current?.abort()}
       onLeaderboard={openLeaderboard}
       difficultyNotice={difficultyNotice}
       onMenu={() => {
@@ -850,8 +951,12 @@ function MenuScreen({
   showPersonaPill,
   persona,
   onSelectPersona,
+  webAuth,
+  account,
   apiClient,
   onStartDaily,
+  startingDaily,
+  onCancelDaily,
   onLeaderboard,
   dailyError,
 }) {
@@ -884,6 +989,18 @@ function MenuScreen({
       <div style={{ position: "absolute", top: 20, right: 20, display: "flex", gap: 8, alignItems: "center" }}>
         {showPersonaPill && (
           <DevPersonaPill T={T} fontScale={fontScale} persona={persona} onChange={onSelectPersona} />
+        )}
+        {webAuth && (
+          <AccountPill
+            T={T}
+            fontScale={fontScale}
+            provider={webAuth.provider}
+            status={account.status}
+            displayName={persona?.displayName ?? null}
+            disabled={loading}
+            onSignIn={webAuth.signIn}
+            onSignOut={webAuth.signOut}
+          />
         )}
         <button
           onClick={onSettings}
@@ -918,6 +1035,12 @@ function MenuScreen({
         </button>
       </div>
 
+
+      {account?.message && (
+        <div role="status" style={{ marginTop: 24, color: T.textMuted, fontSize: fs(13), textAlign: "center", maxWidth: 380 }}>
+          {account.message}
+        </div>
+      )}
 
       <div style={{ marginTop: 28, textAlign: "center" }}>
         <div
@@ -982,6 +1105,7 @@ function MenuScreen({
           fontScale={fontScale}
           apiClient={apiClient}
           persona={persona}
+          signedOutHint={webAuth ? "Sign in to play" : undefined}
           loading={loading}
           onStartDaily={onStartDaily}
           onLeaderboard={onLeaderboard}
@@ -1006,11 +1130,31 @@ function MenuScreen({
 
       {dailyError && (
         <div role="alert" style={{ marginTop: 14, color: T.error, fontSize: fs(13), textAlign: "center", maxWidth: 380 }}>
-          {dailyError}
+          {dailyError.message}
+          {dailyError.retryable && persona && (
+            <div style={{ marginTop: 8 }}>
+              <button
+                onClick={onStartDaily}
+                style={{
+                  background: "transparent",
+                  color: T.accent,
+                  border: `1px solid ${T.border}`,
+                  borderRadius: 8,
+                  padding: "8px 16px",
+                  fontWeight: 600,
+                  fontSize: fs(13),
+                }}
+              >
+                Retry
+              </button>
+            </div>
+          )}
         </div>
       )}
 
-      {loading && (
+      {startingDaily && <DailyWaitNotice T={T} fontScale={fontScale} onCancel={onCancelDaily} />}
+
+      {loading && !startingDaily && (
         <div style={{ marginTop: 18, color: T.textMuted, fontSize: fs(13) }}>Drawing a fresh grid…</div>
       )}
     </div>
@@ -1360,7 +1504,7 @@ function GameScreen(props) {
     autoCheck, setAutoCheck, cellState, padState, isGiven,
     placeNumber, clearCell, useHint, handleUndo, canUndo,
     difficulty, difficultyNotice, onMenu, onNewGame, onSettings,
-    isDaily = false, dailyOutcome = null, onRetryDailySubmit, onLeaderboard,
+    isDaily = false, dailyOutcome = null, sessionEnded = false, onRetryDailySubmit, onCancelDailySubmit, onLeaderboard,
   } = props;
 
   const fs = (px) => Math.round(px * fontScale);
@@ -1525,7 +1669,9 @@ function GameScreen(props) {
               fontScale={fontScale}
               difficulty={difficulty}
               outcome={dailyOutcome}
+              sessionEnded={sessionEnded}
               onRetry={onRetryDailySubmit}
+              onCancel={onCancelDailySubmit}
               onLeaderboard={onLeaderboard}
               onMenu={onMenu}
             />
