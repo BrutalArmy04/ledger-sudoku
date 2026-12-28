@@ -83,18 +83,11 @@ public sealed class GameResultProcessor
                 .ConfigureAwait(false);
         }
 
-        // (c) Duplicate DailyScores check by GameId or (DailyPuzzleId, UserOid)
-        bool alreadyScored = await _db.DailyScores
-            .AsNoTracking()
-            .AnyAsync(
-                s => s.GameId == msg.GameId
-                    || (s.DailyPuzzleId == msg.DailyPuzzleId && s.UserOid == msg.UserOid),
-                ct)
-            .ConfigureAwait(false);
-
-        if (alreadyScored)
+        // (c) Same puzzle and user = duplicate; any other GameId match = collision
+        ProcessResult? existing = await CheckExistingScoreAsync(msg, nowUtc, ct).ConfigureAwait(false);
+        if (existing is not null)
         {
-            return new ProcessResult(ProcessOutcome.Duplicate);
+            return existing;
         }
 
         // (d) Attempt exists + start timestamp matches
@@ -197,17 +190,10 @@ public sealed class GameResultProcessor
         {
             _db.ChangeTracker.Clear();
 
-            bool scoreNowExists = await _db.DailyScores
-                .AsNoTracking()
-                .AnyAsync(
-                    s => s.GameId == msg.GameId
-                        || (s.DailyPuzzleId == msg.DailyPuzzleId && s.UserOid == msg.UserOid),
-                    ct)
-                .ConfigureAwait(false);
-
-            if (scoreNowExists)
+            ProcessResult? existingNow = await CheckExistingScoreAsync(msg, nowUtc, ct).ConfigureAwait(false);
+            if (existingNow is not null)
             {
-                return new ProcessResult(ProcessOutcome.Duplicate);
+                return existingNow;
             }
 
             bool gameNowExists = await _db.Games
@@ -223,6 +209,32 @@ public sealed class GameResultProcessor
 
             throw;
         }
+    }
+
+    // Duplicate only for this player's own score on this puzzle. Any other score that already uses
+    // the GameId is a collision. Returns null when neither exists.
+    private async Task<ProcessResult?> CheckExistingScoreAsync(
+        GameResultMessage msg,
+        DateTime nowUtc,
+        CancellationToken ct)
+    {
+        List<bool> isOwnScore = await _db.DailyScores
+            .AsNoTracking()
+            .Where(s => s.GameId == msg.GameId
+                || (s.DailyPuzzleId == msg.DailyPuzzleId && s.UserOid == msg.UserOid))
+            .Select(s => s.DailyPuzzleId == msg.DailyPuzzleId && s.UserOid == msg.UserOid)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        if (isOwnScore.Count == 0)
+        {
+            return null;
+        }
+
+        return isOwnScore.Contains(true)
+            ? new ProcessResult(ProcessOutcome.Duplicate)
+            : await DeadLetterAsync("game-id-collision", msg.DailyPuzzleId, msg.UserOid, msg.GameId, nowUtc, ct)
+                .ConfigureAwait(false);
     }
 
     private async Task<ProcessResult> DeadLetterAsync(

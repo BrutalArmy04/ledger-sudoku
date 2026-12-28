@@ -3,6 +3,7 @@ using LedgerSudoku.Core.Daily;
 using LedgerSudoku.Core.Data;
 using LedgerSudoku.Core.Entities;
 using LedgerSudoku.Core.Users;
+using LedgerSudoku.Tests.Data;
 using LedgerSudoku.Tests.Fixtures;
 using LedgerSudoku.Tests.PuzzleBank;
 using Microsoft.EntityFrameworkCore;
@@ -317,6 +318,67 @@ public sealed class GameResultProcessorTests(LocalDbFixture fixture)
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ProcessAsync_GameIdAlreadyScoredElsewhere_ReturnsCollisionNotDuplicate(bool samePlayer)
+    {
+        var (firstPuzzle, firstOid, start, gameId) = await SeedPuzzleAndAttemptAsync();
+        DailyPuzzle secondPuzzle = samePlayer ? await SeedPuzzleOnlyAsync() : firstPuzzle;
+        string secondOid = samePlayer ? firstOid : $"proc-user-{Guid.NewGuid():N}";
+        await SeedAttemptAsync(secondPuzzle, secondOid, start, gameId);
+        var clock = new TestTimeProvider(new DateTimeOffset(start.AddMinutes(5)));
+        string firstBody = Serialize(MakeMessage(firstPuzzle, firstOid, gameId, start, start.AddSeconds(60), 60, 60));
+        string secondBody = Serialize(MakeMessage(secondPuzzle, secondOid, gameId, start, start.AddSeconds(70), 70, 70));
+
+        await using (var db = fixture.CreateDbContext())
+        {
+            Assert.Equal(ProcessOutcome.Accepted, (await new GameResultProcessor(db, clock).ProcessAsync(firstBody)).Outcome);
+        }
+
+        await using (var db = fixture.CreateDbContext())
+        {
+            ProcessResult result = await new GameResultProcessor(db, clock).ProcessAsync(secondBody);
+            Assert.Equal(new ProcessResult(ProcessOutcome.DeadLetter, "game-id-collision"), result);
+        }
+
+        await AssertRejectedWithoutScoreAsync(secondPuzzle, secondOid);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_GameIdScoredByAnotherPlayerDuringSave_ReturnsCollisionNotDuplicate()
+    {
+        var (puzzle, firstOid, start, gameId) = await SeedPuzzleAndAttemptAsync();
+        string secondOid = $"proc-user-{Guid.NewGuid():N}";
+        await SeedAttemptAsync(puzzle, secondOid, start, gameId);
+        var clock = new TestTimeProvider(new DateTimeOffset(start.AddMinutes(5)));
+        string firstBody = Serialize(MakeMessage(puzzle, firstOid, gameId, start, start.AddSeconds(60), 60, 60));
+        string secondBody = Serialize(MakeMessage(puzzle, secondOid, gameId, start, start.AddSeconds(70), 70, 70));
+
+        // The first player's result is stored after the second one passed every check, just before its insert.
+        ProcessResult? first = null;
+        var hook = new SqlCommandHook(async sql =>
+        {
+            if (first is null && sql.Contains("INSERT INTO [", StringComparison.Ordinal))
+            {
+                await using var other = fixture.CreateDbContext();
+                first = await new GameResultProcessor(other, clock).ProcessAsync(firstBody);
+            }
+        });
+        var builder = new DbContextOptionsBuilder<AppDbContext>();
+        builder.UseLedgerSqlServer(fixture.ConnectionString);
+        builder.AddInterceptors(hook);
+
+        await using (var db = new AppDbContext(builder.Options))
+        {
+            ProcessResult result = await new GameResultProcessor(db, clock).ProcessAsync(secondBody);
+            Assert.Equal(new ProcessResult(ProcessOutcome.DeadLetter, "game-id-collision"), result);
+        }
+
+        Assert.Equal(new ProcessResult(ProcessOutcome.Accepted), first);
+        await AssertRejectedWithoutScoreAsync(puzzle, secondOid);
+    }
+
     [Fact]
     public async Task ProcessAsync_DeadLetter_SetsRejectedAtUtcOnlyWhenSubmittedGameIdMatches()
     {
@@ -405,6 +467,29 @@ public sealed class GameResultProcessorTests(LocalDbFixture fixture)
         await db.SaveChangesAsync();
 
         return (puzzle, oid, startedAtUtc, gameId);
+    }
+
+    private async Task SeedAttemptAsync(DailyPuzzle puzzle, string oid, DateTime startedAtUtc, Guid gameId)
+    {
+        await using var db = fixture.CreateDbContext();
+        await UserUpserter.UpsertAsync(db, oid, "ProcessorPlayer", startedAtUtc);
+        db.DailyAttempts.Add(new DailyAttempt
+        {
+            DailyPuzzleId = puzzle.Id,
+            UserOid = oid,
+            StartedAtUtc = startedAtUtc,
+            SubmittedGameId = gameId
+        });
+        await db.SaveChangesAsync();
+    }
+
+    private async Task AssertRejectedWithoutScoreAsync(DailyPuzzle puzzle, string oid)
+    {
+        await using var db = fixture.CreateDbContext();
+        Assert.False(await db.DailyScores.AnyAsync(s => s.DailyPuzzleId == puzzle.Id && s.UserOid == oid));
+        DailyAttempt attempt = await db.DailyAttempts.AsNoTracking()
+            .SingleAsync(a => a.DailyPuzzleId == puzzle.Id && a.UserOid == oid);
+        Assert.NotNull(attempt.RejectedAtUtc);
     }
 
     private static GameResultMessage MakeMessage(
