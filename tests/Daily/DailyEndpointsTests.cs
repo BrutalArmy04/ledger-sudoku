@@ -409,7 +409,6 @@ public sealed class DailyEndpointsTests(LocalDbFixture fixture)
         Assert.Equal(GameResultMessage.CurrentSchemaVersion, captured.SchemaVersion);
         Assert.Equal(newGameId, captured.GameId);
         Assert.Equal(oid, captured.UserOid);
-        Assert.Equal(displayName, captured.DisplayName);
         Assert.Equal(puzzle.Id, captured.DailyPuzzleId);
         Assert.Equal(date.ToString("yyyy-MM-dd"), captured.PuzzleDate);
         Assert.Equal(ValidSolution, captured.SubmittedGrid);

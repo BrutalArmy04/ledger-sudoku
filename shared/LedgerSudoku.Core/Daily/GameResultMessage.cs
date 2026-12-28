@@ -16,8 +16,6 @@ public sealed record GameResultMessage
 
     public string UserOid { get; init; } = string.Empty;
 
-    public string DisplayName { get; init; } = string.Empty;
-
     public Guid DailyPuzzleId { get; init; }
 
     public string PuzzleDate { get; init; } = string.Empty;

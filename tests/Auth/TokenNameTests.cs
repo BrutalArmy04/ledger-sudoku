@@ -64,14 +64,16 @@ public sealed class TokenNameTests(LocalDbFixture fixture)
         Assert.Equal(HttpStatusCode.Accepted, submitted.StatusCode);
 
         GameResultMessage message = Assert.Single(publisher.Messages);
+        string queued = JsonSerializer.Serialize(message, GameResultMessage.JsonOptions);
         await using var db = fixture.CreateDbContext();
         ProcessResult processed = await new GameResultProcessor(db, Clock(date))
-            .ProcessAsync(JsonSerializer.Serialize(message, GameResultMessage.JsonOptions), CancellationToken.None);
+            .ProcessAsync(queued, CancellationToken.None);
         User user = await db.Users.AsNoTracking().SingleAsync(u => u.Oid == oid);
         string leaderboard = await client.GetStringAsync($"/api/leaderboard?date={date:yyyy-MM-dd}");
 
         Assert.Equal(expected, me.RootElement.GetProperty("displayName").GetString());
-        Assert.Equal(expected, message.DisplayName);
+        Assert.DoesNotContain("displayName", queued, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(expected, queued);
         Assert.Equal(expected, user.DisplayName);
         Assert.True(leaderboard.Contains(expected), $"{processed.Outcome} {processed.Reason}: {leaderboard}");
         Assert.NotEmpty(logs.Lines);

@@ -69,6 +69,24 @@ public sealed class GameResultProcessorTests(LocalDbFixture fixture)
     }
 
     [Fact]
+    public async Task ProcessAsync_OldMessageWithDisplayName_IsAccepted()
+    {
+        var (puzzle, oid, attemptStart, gameId) = await SeedPuzzleAndAttemptAsync();
+        var clock = new TestTimeProvider(new DateTimeOffset(attemptStart.AddSeconds(200)));
+        string body = $$"""
+            {"schemaVersion":1,"gameId":"{{gameId}}","userOid":"{{oid}}","displayName":"Old Name",
+            "dailyPuzzleId":"{{puzzle.Id}}","puzzleDate":"{{puzzle.PuzzleDate:yyyy-MM-dd}}","submittedGrid":"{{ValidSolution}}",
+            "startedAtUtc":"{{attemptStart:O}}","submittedAtUtc":"{{attemptStart.AddSeconds(199):O}}",
+            "serverElapsedSeconds":199,"clientSeconds":195}
+            """;
+
+        await using var db = fixture.CreateDbContext();
+        ProcessResult result = await new GameResultProcessor(db, clock).ProcessAsync(body);
+
+        Assert.Equal(new ProcessResult(ProcessOutcome.Accepted), result);
+    }
+
+    [Fact]
     public async Task ProcessAsync_DuplicateSameGameId_ReturnsDuplicateWithoutNewRows()
     {
         var (puzzle, oid, attemptStart, gameId) = await SeedPuzzleAndAttemptAsync();
@@ -164,7 +182,6 @@ public sealed class GameResultProcessorTests(LocalDbFixture fixture)
             SchemaVersion = 1,
             GameId = Guid.NewGuid(),
             UserOid = "user-unknown-puzzle",
-            DisplayName = "Unknown",
             DailyPuzzleId = Guid.NewGuid(),
             PuzzleDate = "2032-01-01",
             SubmittedGrid = ValidSolution,
@@ -506,7 +523,6 @@ public sealed class GameResultProcessorTests(LocalDbFixture fixture)
             SchemaVersion = GameResultMessage.CurrentSchemaVersion,
             GameId = gameId,
             UserOid = oid,
-            DisplayName = "ProcessorPlayer",
             DailyPuzzleId = puzzle.Id,
             PuzzleDate = puzzle.PuzzleDate.ToString("yyyy-MM-dd"),
             SubmittedGrid = grid ?? puzzle.Solution,

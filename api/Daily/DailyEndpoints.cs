@@ -299,7 +299,6 @@ public static class DailyEndpoints
             SchemaVersion = GameResultMessage.CurrentSchemaVersion,
             GameId = request.GameId,
             UserOid = currentUser.Oid,
-            DisplayName = currentUser.DisplayName,
             DailyPuzzleId = puzzle.Id,
             PuzzleDate = puzzle.PuzzleDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             SubmittedGrid = request.SubmittedGrid,
