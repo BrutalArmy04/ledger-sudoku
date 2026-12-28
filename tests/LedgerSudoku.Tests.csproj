@@ -20,6 +20,7 @@
   <ItemGroup>
     <ProjectReference Include="..\shared\LedgerSudoku.Core\LedgerSudoku.Core.csproj" />
     <ProjectReference Include="..\api\LedgerSudoku.Api.csproj" />
+    <ProjectReference Include="..\functions\LedgerSudoku.Functions.csproj" Aliases="functions" />
   </ItemGroup>
 
   <ItemGroup>
